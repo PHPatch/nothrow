@@ -45,7 +45,9 @@ import {
   replayFirstSlips,
   recentOpponent,
   replayCaption,
+  replayTeamPerspective,
   resolveAddress,
+  slipListTitle,
   slipKindLabel,
   slipPeriodIndex,
   summarySentence,
@@ -620,6 +622,47 @@ test("replay captions keep every event recorded in the same frame", () => {
   }, {
     red: { name: "Red Team" },
   }), "14:00 Blue One takes down Red One · 14:00 Red Team takes Baron");
+});
+
+test("picked-team replay perspective keeps legend, markers, bases, players, and captions in agreement", () => {
+  for (const pickedSide of ["blue", "red"]) {
+    const opponentSide = pickedSide === "blue" ? "red" : "blue";
+    for (const kind of ["one-down", "fight"]) {
+      const teams = {
+        c9: { name: "Cloud9 Kia", side: pickedSide },
+        dig: { name: "Dignitas", side: opponentSide },
+      };
+      const perspective = replayTeamPerspective("c9", teams);
+      const players = {
+        c9p: { name: "C9 Player", champion: "Aster", team: "c9" },
+        digp: { name: "Dignitas Player", champion: "Bramble", team: "dig" },
+      };
+      const frame = { players: { c9p: { alive: true }, digp: { alive: false } } };
+      const markerRoles = Object.values(players).map((player) => perspective.roleFor(player.team));
+      const playerListRoles = Object.values(players).map((player) => perspective.roleFor(player.team));
+      const caption = `${aliveHeadcountCaption(frame, players, teams, perspective.picked.id)} · ${replayCaption(
+        [{ t: 840, kind: "baron", team: "dig" }], 840, players, teams,
+      )}`;
+
+      assert.equal(perspective.picked.legend, `Cloud9 Kia (green circles, ${pickedSide} side)`, `${kind} picked ${pickedSide}`);
+      assert.equal(perspective.opponent.legend, `Dignitas (red diamonds, ${opponentSide} side)`, `${kind} picked ${pickedSide}`);
+      assert.deepEqual(markerRoles, ["picked", "opponent"], `${kind} marker roles on ${pickedSide}`);
+      assert.deepEqual(perspective.bases, {
+        blue: pickedSide === "blue" ? "picked" : "opponent",
+        red: pickedSide === "red" ? "picked" : "opponent",
+      }, `${kind} bases on ${pickedSide}`);
+      assert.deepEqual(playerListRoles, ["picked", "opponent"], `${kind} player list on ${pickedSide}`);
+      assert.equal(describeMapPlayers(frame, players, teams, perspective.picked.id),
+        "C9 Player, Cloud9 Kia, team being studied, alive. Dignitas Player, Dignitas, dead.");
+      assert.equal(caption, "Cloud9 Kia 1 alive, Dignitas 0 alive · 14:00 Dignitas takes Baron");
+    }
+  }
+});
+
+test("one-down replay list is titled Cases", () => {
+  assert.equal(slipListTitle("one-down"), "Cases");
+  assert.equal(slipListTitle("all"), "Slip list");
+  assert.equal(slipListTitle("fight"), "Slip list");
 });
 
 test("gold chart paths break instead of connecting across unrecorded values", () => {

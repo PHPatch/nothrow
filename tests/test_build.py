@@ -677,13 +677,47 @@ def test_lessons_episode_panels_and_next_opponent_cases_match_the_review():
     css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
 
-    assert ".lesson-episode-picture .baron-headcount-number { font-size: clamp(42px" in css
+    assert ".lesson-episode-picture .baron-headcount-number { margin: 0; font-size: clamp(42px" in css
     assert ".lesson-baron-picture .baron-headcount-number { font-size: clamp(24px" in css
     assert 'episodeTakeLine(item, "leader", "You take it:")' in app
     assert 'node("h3", "opponent-slip-heading", "One down, Baron up")' in app
     assert "${episode.date || \"Date not recorded\"} · Game ${gameNumber} vs ${matchOpponent}" in app
     assert "sliderMark.style.left = `${marker.labelCenter}px`" in app
     assert "episodeDetails," in app
+
+
+def test_replay_labels_and_card_layout_stay_consistent_with_the_picked_team():
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    episode_render = app.split("function renderEpisodePicture(groups) {", 1)[1].split("\nfunction renderLessons()", 1)[0]
+
+    assert 'id="picked-team-label"' in html and 'id="opponent-team-label"' in html
+    assert 'id="blue-team-label"' not in html and 'id="red-team-label"' not in html
+    assert 'pickedTeamLabel: $("#picked-team-label")' in app
+    assert 'opponentTeamLabel: $("#opponent-team-label")' in app
+    assert "return replayTeamPerspective(pickedId, teams, {" in app
+    assert "perspective.roleFor(String(player.team))" in app
+    assert "perspective.bases.blue" in app and "perspective.bases.red" in app
+    assert "elements.pickedTeamLabel.textContent = perspective.picked.legend" in app
+    assert "elements.opponentTeamLabel.textContent = perspective.opponent.legend" in app
+
+    assert "heading.append(title, rate)" in episode_render
+    assert "card.append(marks, heading, meaning, detail, complement)" in episode_render
+    assert episode_render.index("card.append(marks, heading, meaning, detail, complement)") < episode_render.index(
+        'card.append(node("small", "episode-picture-note"',
+    )
+    assert ".lesson-episode-picture .baron-headcount-heading { display: flex;" in css
+    assert "align-items: baseline; justify-content: space-between;" in css
+
+
+def test_one_down_slips_heading_uses_cases():
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    assert 'slipListTitle: $("#slips-title")' in app
+    assert "elements.slipListTitle.textContent = slipListTitle(state.kindFilter)" in app
+    assert 'id="slips-title">Slip list</h2>' in html
 
 
 def test_lessons_watch_opens_first_prioritized_case_and_uses_plain_observation_copy():

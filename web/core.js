@@ -126,6 +126,46 @@ export function displayTeamName(teamId, teams) {
   return name && name !== id ? name : "Unknown team";
 }
 
+export function replayTeamPerspective(teamId, teams, names = {}) {
+  const pickedId = String(teamId ?? "");
+  const entries = Object.entries(teams || {});
+  const picked = teams?.[pickedId];
+  const [opponentId, opponent] = entries.find(([id]) => id !== pickedId) || [];
+  const pickedSide = picked?.side === "red" ? "red" : "blue";
+  const opponentSide = opponent?.side === "red" ? "red" : opponent?.side === "blue"
+    ? "blue"
+    : pickedSide === "blue" ? "red" : "blue";
+  const pickedName = names[pickedId] || displayTeamName(pickedId, teams);
+  const resolvedOpponentName = names[opponentId] || displayTeamName(opponentId, teams);
+  const opponentName = resolvedOpponentName === "Unknown team" ? "Opponent" : resolvedOpponentName;
+  const pickedTeam = {
+    id: pickedId,
+    name: pickedName === "Unknown team" ? "Picked team" : pickedName,
+    side: pickedSide,
+    role: "picked",
+    marker: "green circles",
+  };
+  const opponentTeam = {
+    id: opponentId,
+    name: opponentName,
+    side: opponentSide,
+    role: "opponent",
+    marker: "red diamonds",
+  };
+  pickedTeam.legend = `${pickedTeam.name} (${pickedTeam.marker}, ${pickedTeam.side} side)`;
+  opponentTeam.legend = `${opponentTeam.name} (${opponentTeam.marker}, ${opponentTeam.side} side)`;
+
+  return {
+    picked: pickedTeam,
+    opponent: opponentTeam,
+    bases: {
+      blue: pickedSide === "blue" ? "picked" : "opponent",
+      red: pickedSide === "red" ? "picked" : "opponent",
+    },
+    roleFor: (id) => String(id) === pickedId ? "picked" : "opponent",
+  };
+}
+
 export function replayMarkerLayout(markers, first, last, width) {
   const duration = Math.max(1, Number(last) - Number(first));
   const track = Math.max(1, Number(width) || 1);
@@ -612,6 +652,10 @@ export function slipKindLabel(kind) {
     "baron-down": "Baron, a player down",
   };
   return labels[kind] || String(kind || "unknown").replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+export function slipListTitle(kind) {
+  return kind === "one-down" ? "Cases" : "Slip list";
 }
 
 export function defaultTeam(teams) {

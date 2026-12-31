@@ -32,7 +32,9 @@ import {
   replayMarkers,
   replayMarkerLayout,
   replayCaption,
+  replayTeamPerspective,
   resolveAddress,
+  slipListTitle,
   slipKindLabel,
   summarySentence,
   separatePoints,
@@ -55,13 +57,13 @@ const elements = {
   summary: $("#team-summary"), rateSentence: $("#rate-sentence"),
   replayTitle: $("#replay-title"), replayContext: $("#replay-context"), map: $("#game-map"), players: $("#map-players"), towers: $("#map-towers"), mapDescription: $("#map-player-summary"),
   playerList: $("#map-player-list"),
-  mapLegend: $("#map-legend"), blueTeamLabel: $("#blue-team-label"), redTeamLabel: $("#red-team-label"),
+  mapLegend: $("#map-legend"), pickedTeamLabel: $("#picked-team-label"), opponentTeamLabel: $("#opponent-team-label"),
   replayEmpty: $("#replay-empty"), blueBase: $(".map-base-blue"), redBase: $(".map-base-red"), chartWrap: $("#lead-chart-wrap"), leadLine: $("#lead-line"),
   leadDot: $("#lead-dot"), leadMarkers: $("#lead-markers"), leadValue: $("#lead-value"), leadStartValue: $("#lead-start-value"), leadEndValue: $("#lead-end-value"), caption: $("#replay-caption"),
   controls: $("#replay-controls"), play: $("#play-button"), slider: $("#replay-slider"),
   sliderMarkers: $("#replay-slider-markers"),
   time: $("#time-readout"), timeEnd: $("#time-end"), hasReplayFilter: $("#has-replay-filter"),
-  lostFilter: $("#lost-filter"), list: $("#slip-list"), count: $("#slip-count"),
+  lostFilter: $("#lost-filter"), slipListTitle: $("#slips-title"), list: $("#slip-list"), count: $("#slip-count"),
   practiceSummary: $("#practice-summary"), practicePrintNote: $("#practice-print-note"), practiceBaronCounts: $("#practice-baron-counts"),
   practiceSmallSample: $("#practice-small-sample"),
   practiceBaronFilm: $("#practice-baron-film"), practiceSlips: $("#practice-slips"), practiceSlipSummary: $("#practice-slip-summary"),
@@ -450,17 +452,17 @@ function renderEpisodePicture(groups) {
       }
       marks.append(row);
     }
-    card.append(marks);
+    const heading = node("div", "baron-headcount-heading");
+    const title = node("h2", "baron-headcount-title", panel.title);
+    const rate = node("strong", "baron-headcount-number they-take", rateText(episodes ? takes / episodes : 0));
+    heading.append(title, rate);
+    const meaning = node("span", "baron-headcount-meaning", "They take Baron");
+    const detail = node("p", "baron-headcount-detail", `${number(takes, 0)} of ${number(episodes, 0)}`);
+    const complement = node("p", "baron-headcount-complement", episodeTakeLine(item, "leader", "You take it:"));
+    card.append(marks, heading, meaning, detail, complement);
     if (panel.key === "second") {
       card.append(node("small", "episode-picture-note", `The picture shows the simplest case. In ${number(item.opponent_lost_too, 0)} of the ${number(episodes, 0)} the opponent had lost someone too.`));
     }
-    card.append(
-      node("h2", "baron-headcount-title", panel.title),
-      node("strong", "baron-headcount-number they-take", rateText(episodes ? takes / episodes : 0)),
-      node("span", "baron-headcount-meaning", "They take Baron"),
-      node("p", "baron-headcount-detail", `${number(takes, 0)} of ${number(episodes, 0)}`),
-    );
-    card.append(node("p", "baron-headcount-complement", episodeTakeLine(item, "leader", "You take it:")));
     elements.lessonEpisodePicture.append(card);
   }
 }
@@ -950,6 +952,7 @@ function detailsFor(slip) {
 }
 
 function renderSlipList(selectDefault = false) {
+  elements.slipListTitle.textContent = slipListTitle(state.kindFilter);
   const oneDownView = state.kindFilter === "one-down";
   const baronView = state.kindFilter === "baron-down";
   const slips = oneDownView
@@ -1047,6 +1050,17 @@ function opposingTeamId(slip) {
   return Object.keys(gameContext(slip).teams || {}).find((id) => id !== teamId);
 }
 
+function replayPerspective(slip) {
+  const context = gameContext(slip);
+  const teams = context.teams || {};
+  const pickedId = String(state.detail.team);
+  const opponentId = Object.keys(teams).find((id) => id !== pickedId);
+  return replayTeamPerspective(pickedId, teams, {
+    [pickedId]: publicTeamName(pickedId, teams[pickedId]?.name, "Picked team"),
+    [opponentId]: publicTeamName(opponentId, teams[opponentId]?.name, "Opponent"),
+  });
+}
+
 function leadAtFrame(frame, slip) {
   const teamId = String(state.detail.team);
   const otherId = opposingTeamId(slip);
@@ -1063,11 +1077,11 @@ function svgElement(tag, attributes = {}) {
 
 function renderPlayers(frame, slip) {
   elements.players.replaceChildren();
-  const studiedTeam = String(state.detail.team);
+  const perspective = replayPerspective(slip);
   const context = gameContext(slip);
   const players = context.players || {};
   const playerInitials = assignPlayerInitials(players);
-  elements.mapDescription.textContent = describeMapPlayers(frame, players, context.teams || {}, studiedTeam);
+  elements.mapDescription.textContent = describeMapPlayers(frame, players, context.teams || {}, perspective.picked.id);
   const mapped = [];
   for (const [playerId, position] of Object.entries(frame.players || {})) {
     const player = players[playerId];
@@ -1084,7 +1098,7 @@ function renderPlayers(frame, slip) {
   mapped.forEach(({ playerId, player, position }, index) => {
     const point = points[index];
     const group = svgElement("g", { "aria-label": `${player.name || player.champion || "Player"}${position.alive === false ? ", dead" : ""}` });
-    const studied = String(player.team) === studiedTeam;
+    const studied = perspective.roleFor(String(player.team)) === "picked";
     const perspective = studied ? "studied" : "opponent";
     if (position.alive === false) {
       group.append(
@@ -1102,21 +1116,20 @@ function renderPlayers(frame, slip) {
     }
     elements.players.append(group);
   });
-  renderPlayerList(frame, players);
+  renderPlayerList(frame, players, perspective);
 }
 
-function renderPlayerList(frame, players) {
+function renderPlayerList(frame, players, perspective) {
   elements.playerList.replaceChildren();
   const initials = assignPlayerInitials(players);
-  const studiedTeam = String(state.detail?.team ?? "");
   const orderedPlayers = Object.entries(players).sort(([, left], [, right]) => {
-    const leftOurs = String(left.team) === studiedTeam;
-    const rightOurs = String(right.team) === studiedTeam;
+    const leftOurs = perspective.roleFor(String(left.team)) === "picked";
+    const rightOurs = perspective.roleFor(String(right.team)) === "picked";
     return Number(rightOurs) - Number(leftOurs);
   });
   for (const [playerId, player] of orderedPlayers) {
     const dead = frame.players?.[playerId]?.alive === false;
-    const ours = String(player.team) === studiedTeam;
+    const ours = perspective.roleFor(String(player.team)) === "picked";
     const entry = node("li", `player-list-entry${dead ? " player-is-dead" : ""}`);
     const name = node("span", "player-list-details");
     name.append(
@@ -1152,7 +1165,8 @@ function renderTowers(frame, slip) {
 
 function eventCaption(frame, slip) {
   const context = gameContext(slip);
-  const headcounts = aliveHeadcountCaption(frame, context.players || {}, context.teams || {}, state.detail.team);
+  const perspective = replayPerspective(slip);
+  const headcounts = aliveHeadcountCaption(frame, context.players || {}, context.teams || {}, perspective.picked.id);
   const prefix = `${formatTime(frame.t)}${headcounts ? ` · ${headcounts}` : ""}`;
   if (!frame.events?.length) {
     const lead = leadAtFrame(frame, slip);
@@ -1294,22 +1308,13 @@ function renderReplay() {
   elements.map.hidden = false;
   elements.chartWrap.hidden = false;
   elements.controls.hidden = false;
-  const contextTeams = gameContext(slip).teams || {};
-  const teamEntries = Object.entries(contextTeams);
-  const teamId = String(state.detail.team);
-  const picked = contextTeams[teamId];
-  const opponentEntry = teamEntries.find(([id]) => id !== teamId);
-  const opponent = opponentEntry?.[1];
-  const opponentId = opponentEntry?.[0];
-  const pickedName = publicTeamName(teamId, picked?.name, "Picked team");
-  const opponentName = publicTeamName(opponentId, opponent?.name, "Opponent");
-  const pickedSide = picked?.side === "red" ? "red" : "blue";
-  elements.blueBase.classList.toggle("map-base-studied", pickedSide === "blue");
-  elements.blueBase.classList.toggle("map-base-opponent", pickedSide !== "blue");
-  elements.redBase.classList.toggle("map-base-studied", pickedSide === "red");
-  elements.redBase.classList.toggle("map-base-opponent", pickedSide !== "red");
-  elements.blueTeamLabel.textContent = `${pickedSide === "blue" ? pickedName : opponentName} (green circles)`;
-  elements.redTeamLabel.textContent = `${pickedSide === "red" ? pickedName : opponentName} (red diamonds)`;
+  const perspective = replayPerspective(slip);
+  elements.blueBase.classList.toggle("map-base-studied", perspective.bases.blue === "picked");
+  elements.blueBase.classList.toggle("map-base-opponent", perspective.bases.blue === "opponent");
+  elements.redBase.classList.toggle("map-base-studied", perspective.bases.red === "picked");
+  elements.redBase.classList.toggle("map-base-opponent", perspective.bases.red === "opponent");
+  elements.pickedTeamLabel.textContent = perspective.picked.legend;
+  elements.opponentTeamLabel.textContent = perspective.opponent.legend;
   renderFrame();
 }
 
