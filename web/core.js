@@ -23,9 +23,79 @@ export function episodeFilmAction(teamName, secondDeaths) {
   const takes = Number(secondDeaths?.opponent_takes) || 0;
   const episodes = Number(secondDeaths?.episodes) || 0;
   return {
-    text: `${teamName}: ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths cost Baron. Watch`,
+    text: `${teamName}: they took Baron after ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths. Watch`,
     smallSample: episodes < 30,
   };
+}
+
+export function episodeOutcomeLines(own, all) {
+  const teamEpisodes = Number(own?.episodes) || 0;
+  const allEpisodes = Number(all?.episodes) || 0;
+  const line = (label, key, punctuation = "") => {
+    const teamTakes = Number(own?.[key]) || 0;
+    const allTakes = Number(all?.[key]) || 0;
+    const teamCount = `${formatNumber(teamTakes)} of ${formatNumber(teamEpisodes)}`;
+    const teamRate = teamEpisodes >= 30 ? ` (${Math.round(teamTakes / teamEpisodes * 100)}%)` : "";
+    const allRate = allEpisodes ? Math.round(allTakes / allEpisodes * 100) : 0;
+    return `${label}: ${teamCount}${teamRate} (all teams ${formatNumber(allTakes)} of ${formatNumber(allEpisodes)}, ${allRate}%)${punctuation}`;
+  };
+  return [
+    line("They took Baron", "opponent_takes"),
+    line("You took it", "leader_takes", "."),
+  ];
+}
+
+export function prioritizedEpisodeReplays(episodes, limit = 4) {
+  const available = (episodes || []).filter((episode) => episode.frames?.length);
+  const recent = (items) => recentFirstSlips(items);
+  const second = recent(available.filter((episode) => episode.group === "second" && episode.outcome === "opponent")).slice(0, 3);
+  const traded = recent(available.filter((episode) => episode.group === "traded" && episode.outcome === "leader")).slice(0, 1);
+  const selected = [...second, ...traded];
+  const chosen = new Set(selected);
+  for (const episode of recent(available)) {
+    if (selected.length >= limit) break;
+    if (chosen.has(episode)) continue;
+    selected.push(episode);
+    chosen.add(episode);
+  }
+  return selected.slice(0, limit);
+}
+
+export function episodeOpponentSentence(episode) {
+  const teamName = episode?.team_name || "The opponent";
+  const opponentName = episode?.opponent_name || "the other team";
+  const groupText = episode?.group === "second"
+    ? "lost a second player"
+    : episode?.group === "traded" ? "traded one player back" : "did not lose another player";
+  const taker = episode?.outcome === "leader" ? teamName : episode?.outcome === "opponent" ? opponentName : null;
+  return `${teamName} ${groupText}. ${taker ? `${taker} took Baron.` : "Neither team took Baron."}`;
+}
+
+export function displayTeamName(teamId, teams) {
+  const id = String(teamId ?? "");
+  const rows = Array.isArray(teams)
+    ? teams
+    : Object.entries(teams || {}).map(([team, value]) => ({ team, ...value }));
+  const team = rows.find((row) => String(row.team) === id);
+  const name = String(team?.name || "").trim();
+  return name && name !== id ? name : "Unknown team";
+}
+
+export function replayMarkerLayout(markers, first, last, width) {
+  const duration = Math.max(1, Number(last) - Number(first));
+  const track = Math.max(1, Number(width) || 1);
+  const laneEnds = [];
+  return (markers || []).map((marker) => {
+    const fraction = Math.max(0, Math.min(1, (Number(marker.at) - Number(first)) / duration));
+    const center = fraction * track;
+    const labelWidth = Math.max(34, String(marker.label || "").length * 5.5 + 8);
+    const labelCenter = fraction < 0.08 ? labelWidth / 2 : fraction > 0.92 ? track - labelWidth / 2 : center;
+    const start = labelCenter - labelWidth / 2;
+    let row = laneEnds.findIndex((end) => start >= end + 4);
+    if (row < 0) row = laneEnds.length;
+    laneEnds[row] = labelCenter + labelWidth / 2;
+    return { ...marker, fraction, row };
+  });
 }
 
 export function printWithFallback(windowLike, notice, delay = 1000) {
@@ -407,7 +477,7 @@ export function isLatestRequest(requestId, latestRequestId) {
 export function replayCaption(events, frameTime, players = {}, teams = {}) {
   const captions = (events || []).map((event) => {
     const time = formatTime(event.t ?? frameTime);
-    const teamName = teams[String(event.team)]?.name || "A team";
+    const teamName = displayTeamName(event.team, teams);
     if (event.kind === "kill") {
       return `${time} ${players[event.killer]?.name || "A player"} takes down ${players[event.victim]?.name || "an opponent"}`;
     }
@@ -433,7 +503,7 @@ export function aliveHeadcountCaption(frame, players = {}, teams = {}, firstTeam
   return teamEntries.map(([teamId, team]) => {
     const roster = Object.entries(players || {}).filter(([, player]) => String(player.team) === String(teamId));
     const alive = roster.filter(([playerId]) => frame?.players?.[playerId]?.alive === true).length;
-    return `${team.name || teamId} ${alive} alive`;
+    return `${displayTeamName(teamId, teams)} ${alive} alive`;
   }).join(", ");
 }
 
@@ -456,7 +526,7 @@ export function describeMapPlayers(frame, players = {}, teams = {}, studiedTeam 
     const player = players[playerId];
     if (!player) return [];
     const teamId = String(player.team ?? "");
-    const teamName = teams[teamId]?.name || teamId || "Unknown team";
+    const teamName = displayTeamName(teamId, teams);
     const status = position?.alive === false ? "dead" : position?.alive === true ? "alive" : "status unknown";
     const studied = teamId === String(studiedTeam) ? ", team being studied" : "";
     return [`${player.name || player.champion || "Player"}, ${teamName}${studied}, ${status}`];

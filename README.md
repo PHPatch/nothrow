@@ -4,7 +4,7 @@ Hold the Lead is a browser film-review tool that helps League of Legends coaches
 
 ## Finding
 
-Across 535 Baron-up episodes in 441 matches, a second player died within 20 seconds in 82 of 209 cases (39%); nobody else died in 30 of 217 (14%). After a trade, the leader took Baron in 41 of 109 cases (38%), and the opponent took it in 3 of 109 (3%). At the same time and lead, opponents took Baron about 3.5 times as often after a second death. These are links in film, not proof of cause: a second death often comes from a fight already going badly. Groups are fixed 20 seconds after the first death; Barons are counted in the following 60 seconds.
+Across 535 Baron-up episodes in 441 matches, a second player died within 20 seconds in 82 of 209 cases (39%); nobody else died in 30 of 217 (14%). After a trade, the leader took Baron in 41 of 109 cases (38%), and the opponent took it in 3 of 109 (3%). At the same time and lead, opponents took Baron about 3.5 times as often after a second death. These are links in film, not proof of cause. Groups are fixed 20 seconds after the first death; Barons are counted in the following 60 seconds.
 
 The earlier head-count check found opponent Baron takes in 333 of 6,036 all-alive moments (5.5%) and 65 of 407 moments with one of your players dead (16.0%); leaders took Baron in 501 of 1,023 moments with one opponent dead (49.0%).
 

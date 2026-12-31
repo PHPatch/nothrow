@@ -5,7 +5,10 @@ import {
   aliveHeadcountCaption,
   assignPlayerInitials,
   episodeFilmAction,
+  episodeOpponentSentence,
+  episodeOutcomeLines,
   defaultTeam,
+  displayTeamName,
   describeMapPlayers,
   filterSlips,
   formatNumber,
@@ -19,6 +22,8 @@ import {
   linePath,
   printWithFallback,
   replayMarkers,
+  replayMarkerLayout,
+  prioritizedEpisodeReplays,
   mapPoint,
   opponentSentence,
   parseAddress,
@@ -57,10 +62,65 @@ test("picked-team second-death replay wording uses its own episode counts and ma
   const leagueCounts = { opponent_takes: 82, episodes: 209 };
 
   assert.deepEqual(episodeFilmAction("Cloud9 Kia", teamCounts), {
-    text: "Cloud9 Kia: 3 of 10 second deaths cost Baron. Watch",
+    text: "Cloud9 Kia: they took Baron after 3 of 10 second deaths. Watch",
     smallSample: true,
   });
   assert.notEqual(teamCounts.opponent_takes, leagueCounts.opponent_takes);
+});
+
+test("episode outcome lines keep small team samples as counts and show league percentages", () => {
+  assert.deepEqual(episodeOutcomeLines(
+    { episodes: 10, opponent_takes: 3, leader_takes: 1 },
+    { episodes: 209, opponent_takes: 82, leader_takes: 15 },
+  ), [
+    "They took Baron: 3 of 10 (all teams 82 of 209, 39%)",
+    "You took it: 1 of 10 (all teams 15 of 209, 7%).",
+  ]);
+});
+
+test("film choice reserves room for a recent traded Baron answer after up to three second deaths", () => {
+  const episode = (id, date, group, outcome, replay = true) => ({
+    id, date, group, outcome, ...(replay ? { frames: [{ t: 1 }] } : {}),
+  });
+  const episodes = [
+    episode("old-alone", "2025-01-01", "alone", "opponent"),
+    episode("second-old", "2025-01-02", "second", "opponent"),
+    episode("second-new", "2025-01-04", "second", "opponent"),
+    episode("second-middle", "2025-01-03", "second", "opponent"),
+    episode("no-replay", "2025-01-06", "second", "opponent", false),
+    episode("traded-answer", "2025-01-05", "traded", "leader"),
+  ];
+
+  assert.deepEqual(prioritizedEpisodeReplays(episodes).map((item) => item.id), [
+    "second-new", "second-middle", "second-old", "traded-answer",
+  ]);
+});
+
+test("opponent episode wording names both teams and describes the second player", () => {
+  assert.equal(episodeOpponentSentence({
+    team_name: "Gen.G Esports",
+    opponent_name: "KT Rolster",
+    group: "second",
+    outcome: "opponent",
+  }), "Gen.G Esports lost a second player. KT Rolster took Baron.");
+});
+
+test("displayed team names resolve numeric ids and never fall back to an id", () => {
+  const teams = [{ team: "340", name: "340" }];
+  assert.equal(displayTeamName("340", teams), "Unknown team");
+  assert.equal(displayTeamName("47499", teams), "Unknown team");
+  assert.doesNotMatch(replayCaption([{ t: 10, kind: "baron", team: "340" }], 10, {}, { 340: { name: "340" } }), /340/);
+});
+
+test("crowded replay markers move to separate label rows and retain the first-death marker", () => {
+  const layout = replayMarkerLayout([
+    { at: 5, label: "1st death" },
+    { at: 5.1, label: "2nd death" },
+    { at: 5.2, label: "Baron" },
+  ], 0, 10, 120);
+  assert.deepEqual(layout.map(({ label, row }) => [label, row]), [
+    ["1st death", 0], ["2nd death", 1], ["Baron", 2],
+  ]);
 });
 
 test("led-loss proof wording follows whether the middle 95% includes zero", () => {

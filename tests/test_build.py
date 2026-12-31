@@ -6,11 +6,10 @@ from pathlib import Path
 import pytest
 
 import holdlead.build as build_module
-from holdlead.build import TEAM_FILE_LIMIT, _baron_film, _baron_headcounts, _compact_frames, _lead_slip_cells, _league_codes, _period_summary, _read_games, _slip_text, _validate_replay_frames, build_data
+from holdlead.build import TEAM_FILE_LIMIT, _baron_film, _baron_headcounts, _compact_frames, _episode_film, _lead_slip_cells, _league_codes, _period_summary, _read_games, _slip_text, _validate_replay_frames, build_data
 from holdlead.feed import read_series
 from holdlead.sample import write_sample
 from holdlead.slips import lead_at
-from holdlead.slips import team_table
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,25 +44,24 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
     index = build_data(games, output, minimum_games_led=5, invented=True, resamples=PROOF_RESAMPLES)
 
     assert index["invented"] is True
-    assert index["league"]["team"] == "league"
+    assert set(index["league"]) == {"games_led", "led_lost", "rate", "kind_outcomes"}
     assert index["proof"]["shuffles"] == PROOF_RESAMPLES
     assert index["proof"]["random_splits"] == PROOF_RESAMPLES
     assert index["proof"]["slip_rate_power"]["simulations"] == PROOF_RESAMPLES
-    assert index["lessons"]["baron"]["adjusted"]["resamples"] == PROOF_RESAMPLES
     assert index["lessons"]["episodes"]["summary"]["episodes"] > 0
     assert index["lessons"]["episodes"]["adjusted"]["resamples"] == PROOF_RESAMPLES
     assert (output / "index.json").stat().st_size < 200_000
-    assert all(cell["episodes"] for cell in index["lessons"]["episodes"]["cells"])
-    assert all(
-        cell["episodes"]
-        for team in index["lessons"]["episodes"]["by_team"].values()
-        for cell in team["cells"]
-    )
+    assert len(index["lessons"]["episodes"]["comparison_marginals"]) == 6
+    assert [item["band"] for item in index["lessons"]["episodes"]["comparison_marginals"][:3]] == [
+        "before 25", "25 to 30", "30 on",
+    ]
+    assert [item["band"] for item in index["lessons"]["episodes"]["comparison_marginals"][3:]] == [
+        "2,000-3,999", "4,000-6,999", "7,000 on",
+    ]
     for group in ("second", "traded", "alone"):
         assert {"episodes", "opponent_takes", "leader_takes", "games_won"} <= index["lessons"]["episodes"]["by_group"][group].keys()
     assert "caught_adjustment" not in index["proof"]
     assert len(index["proof"]["kinds"]) == 5
-    assert list(index["lessons"]["baron"]["by_time"]) == ["before 25", "25 to 30", "30 on"]
     for headcount in ("5v5", "4v5", "5v4"):
         assert index["lessons"]["baron"]["headcounts"][headcount]["moments"] >= 10
         assert index["lessons"]["baron"]["headcounts"][headcount]["games"] >= 10
@@ -71,9 +69,14 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
     assert "opponent_barons" in index["lessons"]["baron"]["headcounts"]["4v5"]
     assert index["lessons"]["baron"]["headcounts"]["5v4"]["leader_takes"] >= 10
     assert index["teams"]
-    expected_rows = {row["team"]: row for row in team_table(games)}
     assert all(team["games_led"] >= 5 for team in index["teams"])
-    assert all("opponent_barons" in team["baron_headcounts"]["4v5"] for team in index["teams"])
+    assert all(set(team) == {"team", "name", "games_led", "led_lost", "slips", "rate", "kinds", "episode_summary", "file"} for team in index["teams"])
+    assert all(
+        set(counts) == {"episodes", "opponent_takes", "leader_takes"}
+        for team in index["teams"]
+        for counts in team["episode_summary"]["by_group"].values()
+    )
+    assert not _contains_key(index, "league_without_team")
     assert [team["name"] for team in index["teams"]] == sorted(team["name"] for team in index["teams"])
 
     northgate = next(team for team in index["teams"] if team["name"] == "Northgate")
@@ -83,10 +86,6 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
 
     episode_replays = 0
     for team in index["teams"]:
-        assert team["last_game"] == max(
-            game["date"] for game in games if team["team"] in game["teams"]
-        )
-        assert team["games"] == expected_rows[team["team"]]["games"]
         path = output / team["file"]
         assert path.stat().st_size <= TEAM_FILE_LIMIT
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -97,7 +96,7 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
         replay_slips = [slip for slip in data["slips"] if "frames" in slip]
         assert len(replay_slips) <= min(10, len(data["slips"]))
         for slip in data["slips"]:
-            assert {"opponent", "date", "event", "game", "side", "start", "lead_before", "lead_after",
+            assert {"opponent_id", "opponent", "date", "event", "game", "side", "start", "lead_before", "lead_after",
                     "lost", "kind", "deaths", "taken", "won", "text"} <= slip.keys()
             assert slip["text"].endswith(".")
             if "frames" in slip:
@@ -135,6 +134,29 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
 
     assert episode_replays > 0
     assert index["seasons"] == sorted({int(game["date"][:4]) for game in games})
+
+
+def test_episode_replay_selection_keeps_traded_baron_answer_ahead_of_older_alone_case(monkeypatch):
+    episodes = [
+        {"game_id": "alone", "team": "picked", "date": "2026-01-01", "number": 1, "t": 100,
+         "group": "alone", "outcome": "opponent", "taken_at": 150},
+        {"game_id": "second-old", "team": "picked", "date": "2026-01-02", "number": 1, "t": 100,
+         "group": "second", "outcome": "opponent", "taken_at": 150},
+        {"game_id": "second-new", "team": "picked", "date": "2026-01-04", "number": 1, "t": 100,
+         "group": "second", "outcome": "opponent", "taken_at": 150},
+        {"game_id": "second-middle", "team": "picked", "date": "2026-01-03", "number": 1, "t": 100,
+         "group": "second", "outcome": "opponent", "taken_at": 150},
+        {"game_id": "traded-answer", "team": "picked", "date": "2026-01-05", "number": 3, "t": 100,
+         "group": "traded", "outcome": "leader", "taken_at": 150},
+    ]
+    games = [{"game_id": episode["game_id"]} for episode in episodes]
+    monkeypatch.setattr(build_module, "replay_window", lambda game, start, end, interval=6: [{"t": start}])
+
+    film = _episode_film(games, episodes, "picked")
+
+    assert [episode["game_id"] for episode in film if "_frames" in episode] == [
+        "second-new", "second-middle", "second-old", "traded-answer",
+    ]
 
 
 def test_cached_games_drop_unplayed_eleventh_player_and_trim_names(tmp_path):
@@ -257,10 +279,9 @@ def test_build_period_slip_counts_put_exactly_twenty_minutes_in_next_period(tmp_
         "pos": [],
     }
 
-    index = build_data([game], tmp_path / "data", minimum_games_led=0, replays=0, resamples=PROOF_RESAMPLES)
-    blue = next(team for team in index["teams"] if team["team"] == "blue")
+    periods = _period_summary([game], "blue")
 
-    assert blue["periods"] == [
+    assert periods == [
         {"period": "12-20", "slips": 0, "lead_minutes": 0, "rate": 0},
         {"period": "20-25", "slips": 1, "lead_minutes": 1.5, "rate": 10 / 1.5},
         {"period": "25-30", "slips": 0, "lead_minutes": 0, "rate": 0},
@@ -323,7 +344,7 @@ def test_slips_page_and_proof_copy_keep_scope_and_counts_clear():
     assert 'id="slip-kind-context"' in html
     assert 'name: "One down, Baron up"' in app
     assert "In all leagues, teams lost" in app
-    assert 'text: `${teamName}: ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths cost Baron. Watch`' in core
+    assert 'text: `${teamName}: they took Baron after ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths. Watch`' in core
     assert "Held up: with one player down" in app
     assert "Did not carry over" in app
     assert "Did not hold up: how often a team lets leads slip" in app
@@ -500,6 +521,30 @@ def test_film_session_replay_links_print_button_and_shared_favicon_are_present()
     assert ".practice-print-button { display: none !important; }" in css
 
 
+def test_film_and_opponent_copy_replay_layout_and_print_rules_match_the_review():
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    assert html.count("One down, Baron up") == 1
+    assert 'id="headcount-title">At any moment: count heads' in html
+    assert "One down with Baron up? Don't lose another." in app
+    assert 'for (const key of ["second", "alone", "traded"])' in app
+    assert "episodeOutcomeLines(own, all)" in app
+    assert 'episodeOpponentSentence({' in app and 'publicTeamName(episode.team, episode.team_name, opponent.name)' in app
+    assert "episode.team_name ||" not in app and "episode.opponent_name || episode.opponent" not in app
+    assert 'for (const cellData of episodes.comparison_marginals || [])' in app
+    assert "a second death goes with losing Baron" in app
+    assert 'grid-template-areas: "slider slider" "start end"' in css
+    assert 'elements.slider.parentElement.style.setProperty("--marker-space"' in app
+    assert ".check-filter { display: inline-flex; min-height: 44px;" in css
+    assert ".check-filter input { width: 20px; height: 20px;" in css
+    assert ".map-base-studied { fill: #286c57; }" in css and ".map-base-opponent { fill: #a04937; }" in css
+    assert "@page { size: Letter;" in css
+    assert '.practice-sheet > section[aria-labelledby="practice-baron-film-title"]' not in css
+    assert ".practice-episode-groups { grid-template-columns: repeat(3" in css
+
+
 def test_replay_controls_support_smooth_speeds_and_single_native_space_toggle():
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
@@ -592,5 +637,5 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     assert "Match data provided by GRID, © GRID eSports GmbH and Riot Games, Inc.; not endorsed by Riot Games, Cloud9, JetBrains or GRID." in html
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     core = (ROOT / "web" / "core.js").read_text(encoding="utf-8")
-    assert "second deaths cost Baron. Watch" in core
+    assert "they took Baron after" in core
     assert "Small sample." in app

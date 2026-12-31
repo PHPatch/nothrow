@@ -252,6 +252,23 @@ def _comparison_cells(episodes):
     return result
 
 
+def _comparison_marginals(episodes):
+    result = []
+    for dimension, field, bands in (
+        ("time", "time_band", TIME_BANDS),
+        ("lead", "lead_band", LEAD_BANDS),
+    ):
+        for _, _, label in bands:
+            rows = [episode for episode in episodes if episode[field] == label]
+            result.append({
+                "dimension": dimension,
+                "band": label,
+                "second": _group_summary([episode for episode in rows if episode["group"] == "second"]),
+                "no_second": _group_summary([episode for episode in rows if episode["group"] != "second"]),
+            })
+    return result
+
+
 def _by_label(episodes, field, labels):
     result = {}
     for label in labels:
@@ -370,6 +387,7 @@ def analyze_episodes(games, bootstrap_resamples=500, seed=20260404):
             **_summary_by_group(episodes),
         },
         "comparison_cells": _comparison_cells(episodes),
+        "comparison_marginals": _comparison_marginals(episodes),
         "by_season": _by_label(episodes, "season", [str(season) for season in seasons]),
         "by_lead_band": _by_label(episodes, "lead_band", [label for _, _, label in LEAD_BANDS]),
         "by_time_band": _by_label(episodes, "time_band", [label for _, _, label in TIME_BANDS]),

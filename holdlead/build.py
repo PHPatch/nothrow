@@ -274,7 +274,8 @@ def _slips_for_team(games, team_id, film_game_ids=None):
         }
         for found in found_slips:
             slip = {
-                "opponent": opponent.get("name") or (opponent_id or "Unknown opponent"),
+                "opponent_id": opponent_id,
+                "opponent": opponent.get("name") or "Unknown opponent",
                 "date": game.get("date"),
                 "event": game.get("event") or game.get("series_id"),
                 "stage": game.get("stage"),
@@ -313,7 +314,8 @@ def _baron_film(games, moments, team_id):
         opponent = game.get("teams", {}).get(opponent_id, {}) if opponent_id else {}
         taken_at = moment["taken_at"]
         found[key] = {
-            "opponent": opponent.get("name") or opponent_id or "Unknown opponent",
+            "opponent_id": opponent_id,
+            "opponent": opponent.get("name") or "Unknown opponent",
             "date": game.get("date"),
             "event": game.get("event") or game.get("series_id"),
             "stage": game.get("stage"),
@@ -331,9 +333,9 @@ def _baron_film(games, moments, team_id):
             "taken": [{"t": taken_at, "kind": "baron", "team": opponent_id}],
             "won": game.get("winner") is not None and str(game.get("winner")) == str(team_id),
             "text": (
-                f"{opponent.get('name') or opponent_id or 'The opponent'} took Baron at "
+                f"{opponent.get('name') or 'The opponent'} took Baron at "
                 f"{taken_at // 60}:{taken_at % 60:02d}. At {moment['t'] // 60}:{moment['t'] % 60:02d} "
-                f"{team_info.get('name') or team_id} had four alive against five."
+                f"{team_info.get('name') or 'your team'} had four alive against five."
             ),
             "moment_at": moment["t"],
             "_game": game,
@@ -363,16 +365,26 @@ def _episode_film(games, episodes, team_id):
     newest_first = lambda item: (item.get("date") or "", item.get("game") or 0, item["t"])
     team_episodes.sort(key=newest_first, reverse=True)
     team_episodes.sort(key=lambda item: (item["group"] != "second" or item["outcome"] != "opponent"))
-    priorities = (("second", "opponent"), ("alone", "opponent"), ("traded", "leader"))
+    priorities = (("second", "opponent", 3), ("traded", "leader", 1))
     replay_candidates = []
-    for group, outcome in priorities:
-        replay_candidates.extend(sorted(
+    for group, outcome, limit in priorities:
+        candidates = sorted(
             (item for item in team_episodes if item["group"] == group and item["outcome"] == outcome),
             key=newest_first,
             reverse=True,
-        ))
+        )
+        replay_candidates.extend(candidates[:limit])
     replay_candidates.extend(sorted(team_episodes, key=newest_first, reverse=True))
-    selected = replay_candidates[:4]
+    selected = []
+    selected_keys = set()
+    for item in replay_candidates:
+        key = (item["game_id"], item.get("date"), item.get("game"), item["t"], item["team"])
+        if key in selected_keys:
+            continue
+        selected.append(item)
+        selected_keys.add(key)
+        if len(selected) == 4:
+            break
     for item in team_episodes:
         game = game_by_id.get(str(item["game_id"]))
         if not game:
@@ -554,35 +566,49 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
                 _validate_replay_frames(frames, matches[game_id], f"for game {game_id}")
 
         team_path.write_bytes(payload)
-        last_game = max(
-            (game.get("date") or "" for game in games if team_id in game.get("teams", {})),
-            default="",
-        )
-        team_moments = [moment for moment in baron_moments if moment["team"] == team_id]
         episode_summary = episode_analysis["by_team"].get(team_id, {})
         teams.append({
-            **row,
-            "baron_headcounts": _baron_headcounts(team_moments),
+            "team": row["team"],
+            "name": row["name"],
+            "games_led": row["games_led"],
+            "led_lost": row["led_lost"],
+            "slips": row["slips"],
+            "rate": row["rate"],
+            "kinds": row["kinds"],
             "episode_summary": {
                 "episodes": episode_summary.get("episodes", 0),
-                "games": episode_summary.get("games", 0),
-                "by_group": episode_summary.get("by_group", {}),
+                "by_group": {
+                    group: {
+                        field: counts.get(field, 0)
+                        for field in ("episodes", "opponent_takes", "leader_takes")
+                    }
+                    for group, counts in episode_summary.get("by_group", {}).items()
+                },
             },
-            "last_game": last_game or None,
             "file": team_path.name,
         })
 
     proof = analyze_proof(games, resamples=resamples)
-    baron_public = {key: value for key, value in baron_analysis.items() if key != "moments"}
+    baron_public = {"headcounts": baron_analysis["headcounts"]}
     index = {
         "seasons": sorted({season for game in games if (season := _game_season(game)) is not None}),
         "leagues": _league_codes(games),
-        "league": {**league, "periods": _period_summary(games)},
-        "teams": [{**team, "periods": _period_summary(games, team["team"])} for team in teams],
+        "league": {
+            "games_led": league["games_led"],
+            "led_lost": league["led_lost"],
+            "rate": league["rate"],
+            "kind_outcomes": league["kind_outcomes"],
+        },
+        "teams": teams,
         "proof": proof,
         "lessons": {
             "baron": baron_public,
-            "episodes": {key: value for key, value in episode_analysis.items() if key != "episodes_data"},
+            "episodes": {
+                "summary": episode_analysis["summary"],
+                "by_group": episode_analysis["by_group"],
+                "comparison_marginals": episode_analysis["comparison_marginals"],
+                "adjusted": episode_analysis["adjusted"],
+            },
             "lead_slips": _lead_slip_cells(games),
         },
         "invented": invented,
