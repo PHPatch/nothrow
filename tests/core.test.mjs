@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
@@ -33,6 +33,7 @@ import {
   opponentSentence,
   parseAddress,
   periodRate,
+  proofHeadlineLines,
   proofLedLossAnswer,
   practiceLeagueSentence,
   practiceRecommendation,
@@ -81,14 +82,46 @@ test("picked-team second-death replay wording uses its own episode counts and ma
   assert.notEqual(teamCounts.opponent_takes, leagueCounts.opponent_takes);
 });
 
-test("episode outcome lines keep small team samples as counts and show league percentages", () => {
+test("episode outcome lines put team counts first and league counts underneath", () => {
   assert.deepEqual(episodeOutcomeLines(
     { episodes: 10, opponent_takes: 3, leader_takes: 1 },
     { episodes: 209, opponent_takes: 82, leader_takes: 15 },
   ), [
-    "They take Baron: 39% (82 of 209 all teams; this team 3 of 10)",
-    "You take it: 7% (15 of 209 all teams; this team 1 of 10).",
+    "They took Baron: 3 of 10",
+    "All teams: 82 of 209, 39%",
+    "You took it: 1 of 10",
+    "All teams: 15 of 209, 7%",
   ]);
+});
+
+test("Proof starts with the three checked, plain-language findings", () => {
+  assert.deepEqual(proofHeadlineLines(), [
+    "Held up: after a second death they took Baron in 82 of 209 cases, against 33 of 326 without one. At the same time and lead that is 3.5 times as often, and it held in both seasons.",
+    "Held up in part: lost leads carried over between halves, but most of that link is team strength.",
+    "Did not hold up: how often teams let leads slip, and the kinds of slip.",
+  ]);
+});
+
+test("built history reports the outside Proof finding and readable phone stages", () => {
+  const page = readFileSync(`${root}/web/index.html`, "utf8");
+  const styles = readFileSync(`${root}/web/style.css`, "utf8");
+  const app = readFileSync(`${root}/web/app.js`, "utf8");
+  const readme = readFileSync(`${root}/README.md`, "utf8");
+  const history = readFileSync(`${root}/docs/junie/README.md`, "utf8");
+
+  assert.ok(page.includes("JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 on, the result was checked outside Junie on the real matches, and the faults went back as the next task."));
+  assert.ok(page.includes("Outside judges found that Proof was empty; step 25 brought the data back and added a page check that would have caught it."));
+  for (const label of ["What was asked", "What the check found", "What changed"]) {
+    assert.ok(page.includes(`data-label="${label}"`));
+  }
+  assert.match(styles, /@media \(max-width: 700px\) \{[\s\S]*?\.built-history-wrap \{[^}]*overflow-x: visible;/);
+  assert.match(styles, /\.built-history td::before \{[^}]*content: attr\(data-label\)/);
+  assert.match(styles, /\.practice-example-link \{[^}]*text-decoration: none/);
+  assert.match(styles, /\.practice-example-link strong \{[^}]*text-decoration: underline/);
+  assert.match(styles, /\.practice-watch-button \{[^}]*border: 1px solid/);
+  assert.ok(readme.includes("We looked at 535 cases in 441 professional matches (GRID data, 2025 and 2026) where a leading team lost its first player while Baron was up. When a second player died within 20 seconds, the opponent went on to take Baron in 82 of 209 cases (39%); when nobody else died, 30 of 217 (14%); after a trade, 3 of 109 (3%)."));
+  assert.match(app, /practice-episode-counts \$\{tone\}/);
+  assert.match(history, /\| 27 \| Current review request/);
 });
 
 test("one-down replay marker builder handles all three episode groups", () => {

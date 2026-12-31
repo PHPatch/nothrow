@@ -285,7 +285,7 @@
       </section>
 
       <section id="built-page" class="page-view built-page" aria-labelledby="page-title" hidden>
-        <p class="built-intro">JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. Every step was checked outside Junie on the real matches, and the faults went back as the next task.</p>
+        <p class="built-intro">JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 on, the result was checked outside Junie on the real matches, and the faults went back as the next task.</p>
         <section aria-labelledby="built-never-saw-title">
           <h2 id="built-never-saw-title">What Junie never saw</h2>
           <p>Junie never saw the real matches. It worked with invented matches it made itself. Real match data was used only outside Junie, under the data licence.</p>
@@ -300,39 +300,39 @@
               <tbody>
                 <tr>
                   <th scope="row">Steps 1–5<br>First app</th>
-                  <td>Read match feeds, make an invented sample, and build replay and team pages.</td>
-                  <td>Review found missing starting positions, stale replay states, and claims the evidence could not support.</td>
-                  <td>Fixed feed handling and replay faults; replaced team forecasts with league-wide observations.</td>
+                  <td data-label="What was asked">Read match feeds, make an invented sample, and build replay and team pages.</td>
+                  <td data-label="What the check found">Review found missing starting positions, stale replay states, and claims the evidence could not support.</td>
+                  <td data-label="What changed">Fixed feed handling and replay faults; replaced team forecasts with league-wide observations.</td>
                 </tr>
                 <tr>
                   <th scope="row">Steps 6–10<br>Review</th>
-                  <td>Review the code and pages, then check them against real matches on desktop and phone.</td>
-                  <td>Checks found slow processing, replay gaps, clipped phone layouts, and weak or unsupported wording.</td>
-                  <td>Fixed the reported faults and made the measured scope and limits clearer.</td>
+                  <td data-label="What was asked">Review the code and pages, then check them against real matches on desktop and phone.</td>
+                  <td data-label="What the check found">Checks found slow processing, replay gaps, clipped phone layouts, and weak or unsupported wording.</td>
+                  <td data-label="What changed">Fixed the reported faults and made the measured scope and limits clearer.</td>
                 </tr>
                 <tr>
                   <th scope="row">Steps 11–14<br>First lesson</th>
-                  <td>Check split sensitivity, replace the main lesson, and adjust the Baron comparison.</td>
-                  <td>Step 12’s first lesson used hindsight: it depended on a later objective take. Step 14 called an odds ratio “times as often.”</td>
-                  <td>Dropped the hindsight lesson and used head counts; changed the adjusted comparison to the risk ratio, 2.8.</td>
+                  <td data-label="What was asked">Check split sensitivity, replace the main lesson, and adjust the Baron comparison.</td>
+                  <td data-label="What the check found">Step 12’s first lesson used hindsight: it depended on a later objective take. Step 14 called an odds ratio “times as often.”</td>
+                  <td data-label="What changed">Dropped the hindsight lesson and used head counts; changed the adjusted comparison to the risk ratio, 2.8.</td>
                 </tr>
                 <tr>
                   <th scope="row">Steps 15–18<br>Baron checks</th>
-                  <td>Check replay data, Baron samples, counts, and the words on each page.</td>
-                  <td>Step 17’s “while four against five” described the take itself, but only 23 of 57 takes were still four against five.</td>
-                  <td>Named the earlier sampled moment separately from the later take, and counted distinct Barons apart from moments.</td>
+                  <td data-label="What was asked">Check replay data, Baron samples, counts, and the words on each page.</td>
+                  <td data-label="What the check found">Step 17’s “while four against five” described the take itself, but only 23 of 57 takes were still four against five.</td>
+                  <td data-label="What changed">Named the earlier sampled moment separately from the later take, and counted distinct Barons apart from moments.</td>
                 </tr>
                 <tr>
                   <th scope="row">Steps 19–21<br>Second death</th>
-                  <td>Build second-death episodes and add their summaries, film, and Proof data.</td>
-                  <td>Review required groups to be set in the first 20 seconds, before Baron outcomes. Step 21 broke the main Watch button and dropped data Proof needed.</td>
-                  <td>Fixed the episode groups before counting outcomes. The button and Proof faults were recorded for the next checks.</td>
+                  <td data-label="What was asked">Build second-death episodes and add their summaries, film, and Proof data.</td>
+                  <td data-label="What the check found">Review required groups to be set in the first 20 seconds, before Baron outcomes. Step 21 broke the main Watch button and dropped data Proof needed.</td>
+                  <td data-label="What changed">Fixed the episode groups before counting outcomes. The button and Proof faults were recorded for the next checks.</td>
                 </tr>
                 <tr>
                   <th scope="row">Steps 22–26<br>Corrections</th>
-                  <td>Rename the app, repair the reported pages, add guards, and document the build.</td>
-                  <td>Step 23 caught the missing Watch helper with eslint and a replay test; step 25’s page checks caught missing Proof data.</td>
-                  <td>Added the checks, restored Proof’s data, and added this page to make the written-task history readable.</td>
+                  <td data-label="What was asked">Rename the app, repair the reported pages, add guards, and document the build.</td>
+                  <td data-label="What the check found">Step 23 caught the missing Watch helper with eslint and a replay test. Outside judges found Proof empty.</td>
+                  <td data-label="What changed">Outside judges found that Proof was empty; step 25 brought the data back and added a page check that would have caught it. This page makes the written-task history readable.</td>
                 </tr>
               </tbody>
             </table>

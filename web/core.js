@@ -33,16 +33,27 @@ export function episodeFilmAction(teamName, secondDeaths) {
 export function episodeOutcomeLines(own, all) {
   const teamEpisodes = Number(own?.episodes) || 0;
   const allEpisodes = Number(all?.episodes) || 0;
-  const line = (label, key, punctuation = "") => {
+  const lines = (label, key) => {
     const teamTakes = Number(own?.[key]) || 0;
     const allTakes = Number(all?.[key]) || 0;
     const teamCount = `${formatNumber(teamTakes)} of ${formatNumber(teamEpisodes)}`;
     const allRate = allEpisodes ? Math.round(allTakes / allEpisodes * 100) : 0;
-    return `${label}: ${allRate}% (${formatNumber(allTakes)} of ${formatNumber(allEpisodes)} all teams; this team ${teamCount})${punctuation}`;
+    return [
+      `${label}: ${teamCount}`,
+      `All teams: ${formatNumber(allTakes)} of ${formatNumber(allEpisodes)}, ${allRate}%`,
+    ];
   };
   return [
-    line("They take Baron", "opponent_takes"),
-    line("You take it", "leader_takes", "."),
+    ...lines("They took Baron", "opponent_takes"),
+    ...lines("You took it", "leader_takes"),
+  ];
+}
+
+export function proofHeadlineLines() {
+  return [
+    "Held up: after a second death they took Baron in 82 of 209 cases, against 33 of 326 without one. At the same time and lead that is 3.5 times as often, and it held in both seasons.",
+    "Held up in part: lost leads carried over between halves, but most of that link is team strength.",
+    "Did not hold up: how often teams let leads slip, and the kinds of slip.",
   ];
 }
 

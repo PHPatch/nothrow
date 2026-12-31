@@ -397,9 +397,10 @@ def test_slips_page_and_proof_copy_keep_scope_and_counts_clear():
     assert 'context: "These cases are counted separately from the slips."' in app
     assert "In all leagues, teams lost" in app
     assert '`${teamName}: they took Baron after ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths. Watch`' in core
-    assert "Second death: They took Baron in" in app
+    assert "proofHeadlineLines().join(\"\\n\")" in app
+    assert "Held up: after a second death they took Baron in 82 of 209 cases" in core
     assert "Did not carry over" in app
-    assert "Did not hold up: how often a team lets leads slip" in app
+    assert "Did not hold up: how often teams let leads slip" in core
     assert not re.search(r"\b(?:could not|unavailable|not available)\b", app + core, re.IGNORECASE)
     assert "Groups are fixed 20 seconds after the first death; Barons counted in the 60 seconds after that." in app
     assert 'content: "×"' in css and "transform: rotate(-45deg)" in css
@@ -430,7 +431,7 @@ def test_film_and_replay_pages_keep_the_requested_counts_loading_and_labels():
     assert "What happened most in your slips: ${mostCommonLabel}, ${number(mostCommonCount, 0)} of ${number(state.team.slips, 0)}." in app
     assert ".filter((date) => !shownDates.has(date))" in app
     assert ".practice-example-link { display: grid; gap: 4px; padding: 10px 12px;" in css
-    assert ".practice-episode-counts.they-take" in css and ".practice-episode-counts.you-take" in css
+    assert ".practice-episode-counts.team-outcome" in css and ".practice-episode-counts.all-teams-outcome" in css
     assert "player-list-yours" in app and "player-list-theirs" in app
     assert ".player-list-initials.player-list-yours { color: #286c57; }" in css
     assert ".player-list-initials.player-list-theirs { color: #a04937; }" in css
@@ -777,9 +778,12 @@ def test_build_history_page_has_repo_counts_scrollable_navigation_and_film_only_
 
     assert '<a id="built-nav" href="#built">How it was built</a>' in html
     assert html.count('id="lessons-nav"') + html.count('id="slips-nav"') + html.count('id="practice-nav"') + html.count('id="opponent-nav"') + html.count('id="proof-nav"') + html.count('id="built-nav"') == 6
-    assert "JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. Every step was checked outside Junie on the real matches, and the faults went back as the next task." in html
+    assert "JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 on, the result was checked outside Junie on the real matches, and the faults went back as the next task." in html
+    assert "Outside judges found that Proof was empty; step 25 brought the data back and added a page check that would have caught it." in html
     assert "What Junie never saw" in html and "Junie never saw the real matches." in html
     assert "23 of 57 takes" in html and "first 20 seconds, before Baron outcomes" in html
+    assert all(f'data-label="{label}"' in html for label in ("What was asked", "What the check found", "What changed"))
+    assert "@media (max-width: 700px)" in css and ".built-history-wrap { overflow-x: visible; }" in css
     assert html.count("<li><strong>") == 5
     assert "projectStats.steps" in app and "projectStats.tests" in app
     assert "nav.scrollLeft" in app

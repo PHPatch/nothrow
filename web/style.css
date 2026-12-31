@@ -154,15 +154,17 @@ select { min-height: 46px; padding: 8px 36px 8px 12px; color: var(--ink); border
 .practice-episode-group { min-width: 0; padding: 12px; border: 1px solid var(--line); background: var(--paper); }
 .practice-episode-group h3 { margin: 0 0 8px; font-size: 16px; }
 .practice-episode-counts { margin: 5px 0; font-size: 13px; line-height: 1.4; font-variant-numeric: tabular-nums; }
-.practice-episode-counts.they-take { color: #a04937; font-size: 16px; font-weight: 750; }
-.practice-episode-counts.you-take { color: #286c57; font-size: 14px; font-weight: 700; }
+.practice-episode-counts.team-outcome { color: #a04937; font-size: 16px; font-weight: 750; }
+.practice-episode-counts.team-outcome.you-take { color: #286c57; }
+.practice-episode-counts.all-teams-outcome { color: var(--muted); font-size: 12px; }
 .practice-slip-summary { margin: 4px 0 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
 #practice-small-sample { display: block; margin: 0; }
 #practice-small-sample[hidden] { display: none; }
 .practice-film-list { display: grid; gap: 12px; }
-.practice-example-link { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #84958b; border-radius: 4px; background: var(--paper); color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 2px; }
-.practice-example-link strong { text-decoration: none; }
+.practice-example-link { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #84958b; border-radius: 4px; background: var(--paper); color: var(--ink); text-decoration: none; }
+.practice-example-link strong { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 2px; }
 .practice-example-link span { color: var(--muted); }
+.practice-watch-button { justify-self: start; margin-top: 3px; padding: 3px 8px; border: 1px solid #84958b; border-radius: 4px; color: var(--accent) !important; background: var(--paper); font-size: 12px; font-weight: 700; line-height: 1.25; }
 .practice-example-link:hover { color: var(--accent); }
 .practice-film-dates { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 .drill-card { margin-top: 28px; padding: 20px 22px; border: 1px solid var(--line); background: var(--paper); }
@@ -330,6 +332,17 @@ button:hover { border-color: var(--accent); }
   .replay-section { max-width: 720px; }
 }
 
+@media (max-width: 700px) {
+  .built-history-wrap { overflow-x: visible; }
+  .built-history { display: block; min-width: 0; }
+  .built-history thead, .built-history tbody { display: block; }
+  .built-history thead { display: none; }
+  .built-history tbody tr { display: block; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .built-history tbody th, .built-history tbody td { display: block; width: auto; padding: 8px 0; border: 0; border-top: 1px solid var(--line); }
+  .built-history tbody th { border-top: 0; }
+  .built-history td::before { display: block; margin-bottom: 3px; color: var(--muted); font-size: 11px; font-weight: 700; content: attr(data-label); }
+}
+
 @media (max-width: 560px) {
   .site-header { min-height: 64px; flex-wrap: wrap; gap: 0 12px; padding: 6px 18px 0; }
   .wordmark { font-size: 18px; }
@@ -374,10 +387,9 @@ button:hover { border-color: var(--accent); }
   .lead-slip-table th, .lead-slip-table td { font-size: 13px; }
   .lead-slip-table thead th { font-size: 13px; }
   .lead-slip-cell small { font-size: 13px; }
-  .practice-episode-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-  .practice-episode-group { padding: 7px 5px; }
-  .practice-episode-group h3 { font-size: 12px; }
-  .practice-episode-counts { font-size: 10px; }
+  .practice-episode-groups { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .practice-episode-group { padding: 10px; }
+  .practice-episode-group h3 { font-size: 14px; }
   .lesson-episode-picture .baron-headcount-panel { gap: 5px; padding: 8px 5px; }
   .lesson-episode-picture .baron-player-mark { --mark-size: 13px; }
   .lesson-episode-picture .baron-mark-row { gap: 3px; }

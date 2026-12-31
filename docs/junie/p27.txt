@@ -1,0 +1,9 @@
+Corrections to the last two steps. Small, exact.
+1. "How it was built", first line. Write: "JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 on, the result was checked outside Junie on the real matches, and the faults went back as the next task." (The first real-match check was before step 7.)
+2. Same page, last stage: it was not a test that found the empty Proof page. Write: "Outside judges found that Proof was empty; step 25 brought the data back and added a page check that would have caught it."
+3. Same page on phones: the table hides two of its four columns. Below 700 px show each stage as a block with its three parts under each other, each with its small heading. No sideways scrolling.
+4. Proof, the first lines: three short lines that start with "Held up:", "Held up in part:" and "Did not hold up:". First: "Held up: after a second death they took Baron in 82 of 209 cases, against 33 of 326 without one. At the same time and lead that is 3.5 times as often, and it held in both seasons." The season figures stay below only.
+5. Film session cards: this team first, short: "They took Baron: 3 of 10" big, then small "All teams: 82 of 209, 39%"; the same for "You took it".
+6. Film session: only the bold first line of each case is underlined, the rest is plain; "Watch replay" looks like a small button.
+7. README.md: the first finding sentence needs a subject. Write: "We looked at 535 cases in 441 professional matches (GRID data, 2025 and 2026) where a leading team lost its first player while Baron was up. When a second player died within 20 seconds, the opponent went on to take Baron in 82 of 209 cases (39%); when nobody else died, 30 of 217 (14%); after a trade, 3 of 109 (3%)." Then the rest as it is.
+Add step 27 to docs/junie/README.md. Run all tests and eslint, rebuild the sample, don't commit.

@@ -21,6 +21,7 @@ import {
   opponentSentence,
   printWithFallback,
   prioritizedEpisodeReplays,
+  proofHeadlineLines,
   proofLedLossAnswer,
   recentFirstSlips,
   replayFirstSlips,
@@ -372,16 +373,6 @@ function proofCorrelationAnswer(sensitivity, splitCount, subject) {
   return `Held up in part. The link for ${subject} averaged ${average.toFixed(2)} across ${splits} splits, with the middle 95% from ${low.toFixed(2)} to ${high.toFixed(2)}.`;
 }
 
-function proofRangeLabel(sensitivity, heldLabel = "Held up in part") {
-  const low = sensitivity?.middle_95?.low;
-  const high = sensitivity?.middle_95?.high;
-  if (low === null || low === undefined || high === null || high === undefined) return "Not enough split results";
-  const lower = Number(low);
-  const upper = Number(high);
-  if (!Number.isFinite(lower) || !Number.isFinite(upper)) return "Not enough split results";
-  return lower > 0 ? heldLabel : "Did not hold up";
-}
-
 function proofKindName(kind) {
   return slipKindLabel(kind);
 }
@@ -701,7 +692,6 @@ function renderProof() {
   const overallRatioValue = adjustedHeadcount.ratio;
   const overallRatio = Number(overallRatioValue);
   const overallRatioAvailable = overallRatioValue !== null && overallRatioValue !== undefined && Number.isFinite(overallRatio);
-  const rateLabel = proofRangeLabel(sensitivity.rate);
   const seasonEntries = Object.entries(lessonEpisodes.by_season || {})
     .sort(([left], [right]) => Number(left) - Number(right));
   const seasonResults = seasonEntries.map(([season, item]) => {
@@ -716,36 +706,7 @@ function renderProof() {
     const ratio = adjusted.ratio === null || adjusted.ratio === undefined ? "adjusted ratio not estimated" : `${Number(adjusted.ratio).toFixed(1)} times as often`;
     return `${season}: second death ${number(seasonSecond.opponent_takes, 0)} of ${number(seasonSecond.episodes, 0)}; no second death ${number(noSecondTakesForSeason, 0)} of ${number(noSecondCasesForSeason, 0)}; ${ratio} (${range})`;
   });
-  const lossLow = sensitivity.led_loss?.middle_95?.low;
-  const lossHigh = sensitivity.led_loss?.middle_95?.high;
-  const lossRangeAvailable = lossLow !== null && lossLow !== undefined && lossHigh !== null && lossHigh !== undefined
-    && Number.isFinite(Number(lossLow)) && Number.isFinite(Number(lossHigh));
-  const lossHeld = lossRangeAvailable && Number(lossLow) > 0;
-  const rateNotHeld = rateLabel === "Did not hold up";
-  const rateNoEstimate = rateLabel === "Not enough split results";
-  const kindTested = (proof.kinds || []).some((item) => item.p !== null && item.p !== undefined);
-  const kindHeld = (proof.kinds || []).some((item) => item.p !== null && item.p !== undefined && Number(item.p) < 0.05);
-  elements.proofAnswer.textContent = [
-    `Second death: They took Baron in ${number(second.opponent_takes, 0)} of ${number(second.episodes, 0)} cases (${rateText(second.episodes ? second.opponent_takes / second.episodes : 0)}), versus ${number(noSecondTakes, 0)} of ${number(noSecondCases, 0)} without a second death (${rateText(noSecondCases ? noSecondTakes / noSecondCases : 0)}).`,
-    adjustedEpisode.ratio === null || adjustedEpisode.ratio === undefined
-      ? "Adjusted for time and lead: the sample is too small for a stable ratio."
-      : `Adjusted for time and lead: ${Number(adjustedEpisode.ratio).toFixed(1)} times as often (${adjustedEpisodeRange}).`,
-    seasonResults.length ? `Each season on its own: ${seasonResults.join("; ")}.` : "There are no season-by-season episode cases to show.",
-    lossHeld
-      ? "Held up in part: teams that lost more leads in one half of their matches did so in the other half too. Most of that is team strength."
-      : lossRangeAvailable
-        ? "Did not hold up: teams that lost more leads in one half did not reliably do so in the other half."
-        : "There are too few eligible teams to compare lost leads across halves.",
-    rateNotHeld && kindTested && !kindHeld
-      ? "Did not hold up: how often a team lets leads slip, and how. It did not carry over."
-      : rateNoEstimate && !kindTested
-        ? "There are too few eligible teams to compare slip frequency or kind across halves."
-        : rateNoEstimate && !kindHeld
-          ? "There are too few eligible teams to compare slip frequency across halves."
-        : rateNotHeld && !kindTested && !kindHeld
-            ? "Slip frequency did not carry over; the kinds were not tested."
-            : "Mixed result: some slip measures carried over in these checks; see the results below.",
-  ].join("\n");
+  elements.proofAnswer.textContent = proofHeadlineLines().join("\n");
   elements.proofSampleNote.textContent = teamCount
     ? `${number(teamCount, 0)} teams qualify in the date split. ${teamRule} The dots show the date split; the histograms show random splits.`
     : `There are not enough teams with led games in both halves. ${teamRule}`;
@@ -830,7 +791,7 @@ function renderPractice() {
     const card = node("article", "practice-episode-group");
     card.append(node("h3", "", groupLabels[key]));
     episodeOutcomeLines(own, all).forEach((text, index) => {
-      const tone = index === 1 ? "you-take" : "they-take";
+      const tone = index === 0 ? "team-outcome they-take" : index === 2 ? "team-outcome you-take" : "all-teams-outcome";
       card.append(node("p", `practice-episode-counts ${tone}`, text));
     });
     hasSmallGroup ||= Number(own.episodes) < 30;
@@ -854,7 +815,7 @@ function renderPractice() {
       const label = `${item.date || "Date not recorded"} · Game ${gameNumber} vs ${opponentName} · ${group}`;
       const link = node("a", "practice-example-link");
       link.href = addressFor("slips", state.team.team, null, { kind: "one-down", gameId: item.game_id, start: item.start });
-      link.append(node("strong", "", label), node("span", "", episodeDetails(item)), node("span", "", "Watch replay"));
+      link.append(node("strong", "", label), node("span", "", episodeDetails(item)), node("span", "practice-watch-button", "Watch replay"));
       elements.practiceBaronFilm.append(link);
     }
     const withoutReplay = film.filter((item) => !item.frames?.length).length;
@@ -879,6 +840,7 @@ function renderPractice() {
       link.append(
         node("strong", "", `${slip.date || "Date not recorded"} · Game ${slip.game ?? "?"} vs ${publicTeamName(slip.opponent_id, slip.opponent, "another team")} · ${formatTime(slip.start)}`),
         node("span", "", slip.text || detailsFor(slip)),
+        node("span", "practice-watch-button", "Watch replay"),
       );
       elements.practiceSlips.append(link);
     }
