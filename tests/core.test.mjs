@@ -4,6 +4,7 @@ import {
   addressFor,
   aliveHeadcountCaption,
   assignPlayerInitials,
+  baronFilmAction,
   defaultTeam,
   describeMapPlayers,
   filterSlips,
@@ -20,6 +21,7 @@ import {
   opponentSentence,
   parseAddress,
   periodRate,
+  proofLedLossAnswer,
   practiceLeagueSentence,
   practiceRecommendation,
   recentFirstSlips,
@@ -46,6 +48,25 @@ test("formats counts with grouping and low rates with two decimal places", () =>
   assert.equal(formatNumber(3000378), "3,000,378");
   assert.equal(formatRate(0.5), "0.50");
   assert.equal(formatRate(0.62), "0.62");
+});
+
+test("picked-team Baron film wording uses its own counts and marks small samples", () => {
+  const teamCounts = { "4v5": { opponent_takes: 8, moments: 27 } };
+  const leagueCounts = { "4v5": { opponent_takes: 63, moments: 404 } };
+
+  assert.deepEqual(baronFilmAction("Cloud9 Kia", teamCounts, 3), {
+    text: "Cloud9 Kia with one dead: they took Baron 8 of 27 times. Watch 3",
+    smallSample: true,
+  });
+  assert.notEqual(teamCounts["4v5"].opponent_takes, leagueCounts["4v5"].opponent_takes);
+});
+
+test("led-loss proof wording follows whether the middle 95% includes zero", () => {
+  assert.equal(proofLedLossAnswer({ average: 0.43, middle_95: { low: 0.18, high: 0.64 } }),
+    "Partly. Teams that lost more leads in one half of their matches tended to in the other: the link averaged 0.43. Most of that is team strength (see below).");
+  assert.match(proofLedLossAnswer({ average: 0.12, middle_95: { low: -0.08, high: 0.3 } }), /^Not from this data\./);
+  assert.doesNotMatch(proofLedLossAnswer({ average: 0.12, middle_95: { low: 0.01, high: 0.3 } }), /Not from this data/);
+  assert.match(proofLedLossAnswer({ average: -0.2, middle_95: { low: -0.4, high: -0.03 } }), /^No\./);
 });
 
 test("projects feed coordinates with y up and maps tower positions", () => {

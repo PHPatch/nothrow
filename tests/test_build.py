@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from holdlead.build import TEAM_FILE_LIMIT, _compact_frames, _lead_slip_cells, _league_codes, _period_summary, _slip_text, _validate_replay_frames, build_data
+import holdlead.build as build_module
+from holdlead.build import TEAM_FILE_LIMIT, _compact_frames, _lead_slip_cells, _league_codes, _period_summary, _read_games, _slip_text, _validate_replay_frames, build_data
 from holdlead.feed import read_series
 from holdlead.sample import write_sample
 from holdlead.slips import lead_at
@@ -16,15 +17,30 @@ ROOT = Path(__file__).resolve().parents[1]
 PROOF_RESAMPLES = 64
 
 
+def _contains_key(value, key):
+    if isinstance(value, dict):
+        return key in value or any(_contains_key(child, key) for child in value.values())
+    if isinstance(value, list):
+        return any(_contains_key(child, key) for child in value)
+    return False
+
+
 def _sample_games(directory):
     feeds = directory / "feeds"
     write_sample(feeds)
     return [game for path in sorted(feeds.glob("*.jsonl")) for game in read_series(path)]
 
 
-def test_build_sample_index_and_replay_files(tmp_path):
+def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
     games = _sample_games(tmp_path)
     output = tmp_path / "web" / "sample"
+    encode = build_module._encode
+
+    def encode_without_private_games(data):
+        assert not _contains_key(data, "_game")
+        return encode(data)
+
+    monkeypatch.setattr(build_module, "_encode", encode_without_private_games)
 
     index = build_data(games, output, minimum_games_led=5, invented=True, resamples=PROOF_RESAMPLES)
 
@@ -60,6 +76,7 @@ def test_build_sample_index_and_replay_files(tmp_path):
         path = output / team["file"]
         assert path.stat().st_size <= TEAM_FILE_LIMIT
         data = json.loads(path.read_text(encoding="utf-8"))
+        assert not _contains_key(data, "_game")
         assert data["slips"] == sorted(
             data["slips"], key=lambda slip: (slip["date"] or "", slip["game"] or 0, slip["start"]), reverse=True
         )
@@ -89,6 +106,27 @@ def test_build_sample_index_and_replay_files(tmp_path):
             assert any(frame.get("e") for frame in replay_item["frames"])
 
     assert index["seasons"] == sorted({int(game["date"][:4]) for game in games})
+
+
+def test_cached_games_drop_unplayed_eleventh_player_and_trim_names(tmp_path):
+    game = {
+        "teams": {"blue": {"name": "Blue", "side": "blue"}, "red": {"name": "Red", "side": "red"}},
+        "players": {
+            **{f"b{index}": {"name": f" Blue {index} ", "team": "blue", "champion": "Ahri"} for index in range(5)},
+            **{f"r{index}": {"name": f"Red {index}", "team": "red", "champion": "Jinx"} for index in range(5)},
+            "sub": {"name": " Substitute ", "team": "blue", "champion": ""},
+        },
+        "pos": [[720, "sub", 1000, 1000, True]],
+    }
+    path = tmp_path / "games.jsonl"
+    path.write_text(json.dumps(game) + "\n", encoding="utf-8")
+
+    cached = _read_games(path)[0]
+
+    assert len(cached["players"]) == 10
+    assert cached["players"]["b0"]["name"] == "Blue 0"
+    assert "sub" not in cached["players"]
+    assert cached["pos"] == []
 
 
 def test_period_rate_uses_only_at_risk_lead_minutes():
@@ -324,7 +362,7 @@ def test_wide_replay_uses_normal_flow_and_keeps_controls_reachable():
     assert ".replay-stage { overflow: hidden" not in css
     assert ".slip-list { max-height:" not in css
     assert "overflow-y: auto" not in css
-    assert "height: min(280px, calc(100vh - 620px))" in css
+    assert "height: min(440px, calc(100vh - 460px))" in css
     map_end = html.index("</svg>", html.index('id="game-map"'))
     controls = html.index('id="replay-controls"')
     gold_line = html.index('id="lead-chart-wrap"')
@@ -354,8 +392,8 @@ def test_film_session_replay_links_print_button_and_shared_favicon_are_present()
     assert '"No Baron replay is available."' in app
     assert '"practice-film-dates"' in app
     assert "Our suggestion, the same for every team." in app
-    assert 'Can we tell which teams will let leads slip? Not from this data.' in app
-    assert "ways of splitting each team's matches" in app
+    assert "proofLedLossAnswer(sensitivity.led_loss)" in app
+    assert "proofCorrelationAnswer(sensitivity.rate, splitCount, \"slip rates\")" in app
     assert "it is not a confidence interval" in app
     assert 'id="proof-rate-histogram"' in html and 'id="proof-fairness-histogram"' in html
     assert "document.title = `${state.team.name} ${browserPageNames[state.page]} - Hold the Lead`" in app
@@ -375,9 +413,29 @@ def test_replay_controls_support_smooth_speeds_and_single_native_space_toggle():
     assert 'event.target.closest?.("#replay-controls")' in app
     assert "interpolateReplayFrame(frames, state.currentTime)" in app
     assert "No replay for this one in the demo. What happened:" in app
-    assert 'const defaultKind = state.detail?.slips?.some((slip) => slip.frames?.length) ? "has-replay" : "all";' in app
     assert 'node("span", "replay-badge", "Has replay")' in app
     assert 'height: 70px;' in css
+
+
+def test_slips_filter_and_responsive_layout_match_the_compact_replay_design():
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    assert 'id="kind-filter"' not in html
+    assert 'id="has-replay-filter"' in html and 'id="lost-filter"' in html
+    assert "height: min(440px, calc(100vh - 460px))" in css
+    assert "white-space: nowrap" in css
+    assert "#lead-start-value" in css or 'x="30" y="12"' in html
+    assert "state.team.baron_headcounts" in app
+    assert "League share lost:" in app
+    assert ".lead-slip-cell small" in css and "font-size: 13px;" in css
+    assert "max-width: none" in css
+    assert 'id="proof-held-up-detail"' in html and 'id="proof-kinds"' in html
+    assert ".proof-kind-table" in css and ".proof-summary" in css
+    assert ".baron-headcount-number.they-take" in css and ".baron-headcount-number.you-take" in css
+    assert 'content: "×"' in css and "transform: rotate(-45deg)" not in css
+    assert "padding: 40px 28px 64px" in css
 
 
 def test_core_javascript_node_tests():
@@ -417,12 +475,14 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     tablet = css.split("@media (max-width: 900px) {", 1)[1].split("\n}", 1)[0]
     mobile = css.split("@media (max-width: 560px) {", 1)[1].split("\n}", 1)[0]
     assert ".lesson-baron-picture { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));" in css
-    assert "min-width: 880px" not in css and "overflow-x: auto" not in css
-    assert ".baron-headcount-panel { display: flex; min-height: 220px; max-height: 300px;" in css
+    assert "min-width: 880px" not in css and "overflow-x: clip" in css
+    assert ".slip-kind-strip { display: flex; flex-wrap: nowrap;" in css
+    assert ".baron-headcount-panel { display: flex; flex-direction: column;" in css
+    assert "min-height: 220px" not in css and "max-height: 300px" not in css
     assert ".baron-headcount-number {" in css and "font-size: clamp(34px, 4vw, 52px);" in css
     assert "font-size: 40px;" in css
     assert "overflow-wrap: anywhere" in css
-    assert ".slip-kind-strip { display: grid;" in css
+    assert ".slip-kind-strip { display: grid;" not in css
     assert 'id="slip-kind-strip"' in html
     assert 'id="lesson-time-table"' in html
     assert ".site-header { min-height: 64px; flex-wrap: wrap;" in mobile
@@ -433,5 +493,6 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     assert 'id="lesson-baron-picture"' in html
     assert "Match data provided by GRID, © GRID eSports GmbH and Riot Games, Inc.; not endorsed by Riot Games, Cloud9, JetBrains or GRID." in html
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
-    assert "Watch ${number(replayCount, 0)}" in app
+    core = (ROOT / "web" / "core.js").read_text(encoding="utf-8")
+    assert "Watch ${formatNumber(replayCount)}" in core
     assert "Small sample." in app

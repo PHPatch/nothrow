@@ -83,6 +83,26 @@ def _date(value):
         return str(value)[:10]
 
 
+def normalize_game(game):
+    players = game.get("players")
+    if not isinstance(players, dict):
+        return game
+    for player in players.values():
+        if isinstance(player, dict) and isinstance(player.get("name"), str):
+            player["name"] = player["name"].strip()
+    if len(players) > 10:
+        retained = {
+            player_id: player
+            for player_id, player in players.items()
+            if not isinstance(player, dict) or str(player.get("champion") or "").strip()
+        }
+        removed = set(players) - set(retained)
+        game["players"] = players = retained
+        if removed and isinstance(game.get("pos"), list):
+            game["pos"] = [row for row in game["pos"] if len(row) < 2 or str(row[1]) not in removed]
+    return game
+
+
 def _read_lines(path):
     path = Path(path)
     if path.suffix != ".zst":
@@ -393,7 +413,7 @@ def _read_series_details(path):
                 }
 
         records.append(
-            {
+            normalize_game({
                 "series_id": series_id,
                 "event": series_metadata.get(series_id, {}).get("event"),
                 "stage": series_metadata.get(series_id, {}).get("stage"),
@@ -407,7 +427,7 @@ def _read_series_details(path):
                 "gold": [gold_rows.get(key, {})[second] for second in sorted(gold_rows.get(key, {}))],
                 "events": _dedupe_dragon_events(game_events.get(key, [])),
                 "pos": position_rows.get(key, []),
-            }
+            })
         )
     return records, dropped
 

@@ -98,6 +98,25 @@ def test_read_series_merges_partial_states_and_keeps_games_separate(tmp_path):
     assert games[1]["length"] == 1000
 
 
+def test_read_series_drops_unplayed_eleventh_player_and_trims_names(tmp_path):
+    teams = two_teams()
+    teams[0]["players"][0]["name"] = "  Blue One  "
+    teams[0]["players"].extend(player(f"b{index}", f"Blue {index}", "blue-id", 1000, 1000) for index in range(2, 6))
+    teams[1]["players"].extend(player(f"r{index}", f"Red {index}", "red-id", 14000, 14000) for index in range(2, 6))
+    teams[0]["players"].append(player("sub", "  Substitute  ", "blue-id", None, None, champion=""))
+    path = tmp_path / "extra-player.jsonl"
+    write_feed(path, [
+        envelope("series-extra", "series-started-game", state("game-1", 900, teams)),
+        envelope("series-extra", "team-won-game", actor={"id": "blue-id"}, target={"id": "game-1"}),
+    ])
+
+    record = read_series(path)[0]
+
+    assert len(record["players"]) == 10
+    assert record["players"]["b1"]["name"] == "Blue One"
+    assert "sub" not in record["players"]
+
+
 def test_merge_partial_large_game_is_in_place_and_finishes_quickly():
     state = {
         "structures": [{"id": f"structure-{index}", **{f"field-{field}": "x" * 120 for field in range(20)}} for index in range(30)],

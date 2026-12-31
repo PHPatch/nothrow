@@ -134,7 +134,7 @@
             <p id="replay-empty" class="replay-empty" hidden></p>
             <div id="lead-chart-wrap" class="lead-chart-wrap">
               <svg id="lead-chart" viewBox="0 0 640 70" role="img" aria-label="Gold lead across the replay">
-                <text id="lead-start-value" class="chart-end-value" x="20" y="12" text-anchor="start"></text>
+                <text id="lead-start-value" class="chart-end-value" x="30" y="12" text-anchor="start"></text>
                 <text id="lead-end-value" class="chart-end-value" x="620" y="12" text-anchor="end"></text>
                 <line class="chart-zero" x1="20" y1="38" x2="620" y2="38"></line>
                 <path id="lead-line" d=""></path>
@@ -156,17 +156,7 @@
             <span id="slip-count" class="slip-count"></span>
           </div>
           <div class="filters">
-            <label for="kind-filter">Kind</label>
-            <select id="kind-filter">
-              <option value="has-replay">Has replay</option>
-              <option value="all">All kinds</option>
-              <option value="fight">Lost a fight</option>
-              <option value="caught-objective">Caught, then lost an objective</option>
-              <option value="caught">Caught, nothing else lost</option>
-              <option value="objective">Gave up an objective</option>
-              <option value="map">Lost map ground</option>
-              <option value="baron-down">Baron, a player down</option>
-            </select>
+            <label class="check-filter" for="has-replay-filter"><input id="has-replay-filter" type="checkbox"> Has replay</label>
             <label class="check-filter" for="lost-filter"><input id="lost-filter" type="checkbox"> Games we lost</label>
           </div>
           <div id="slip-list" class="slip-list" aria-live="polite"></div>
@@ -215,11 +205,12 @@
       </section>
 
       <section id="proof-page" class="page-view proof-page" aria-labelledby="page-title" hidden>
+        <p id="proof-answer" class="proof-summary" aria-live="polite"></p>
         <section class="proof-section" aria-labelledby="proof-held-up-title">
           <h2 id="proof-held-up-title">Held up</h2>
           <p id="proof-held-up"></p>
+          <small id="proof-held-up-detail" class="proof-note"></small>
         </section>
-        <p id="proof-answer" class="team-summary" aria-live="polite"></p>
         <p id="proof-sample-note" class="proof-note"></p>
         <p class="proof-note">All p values shown here are one-sided.</p>
         <div class="proof-grid">
@@ -241,7 +232,10 @@
         </div>
         <section class="proof-section" aria-labelledby="proof-kinds-title">
           <h2 id="proof-kinds-title">Does the kind of slip carry over?</h2>
-          <ul id="proof-kinds" class="proof-list"></ul>
+          <table class="proof-kind-table">
+            <thead><tr><th scope="col">Kind</th><th scope="col">Result</th><th scope="col">Correlation</th><th scope="col">p-value</th></tr></thead>
+            <tbody id="proof-kinds"></tbody>
+          </table>
         </section>
         <section class="proof-section" aria-labelledby="proof-fairness-title">
           <h2 id="proof-fairness-title">Does the link remain after allowing for team strength?</h2>

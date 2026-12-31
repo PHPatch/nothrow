@@ -2,6 +2,7 @@ import {
   addressFor,
   aliveHeadcountCaption,
   assignPlayerInitials,
+  baronFilmAction,
   describeMapPlayers,
   filterSlips,
   formatRate,
@@ -12,6 +13,7 @@ import {
   linePath,
   mapPoint,
   opponentSentence,
+  proofLedLossAnswer,
   recentFirstSlips,
   replayFirstSlips,
   recentOpponent,
@@ -41,14 +43,14 @@ const elements = {
   replayEmpty: $("#replay-empty"), chartWrap: $("#lead-chart-wrap"), leadLine: $("#lead-line"),
   leadDot: $("#lead-dot"), leadValue: $("#lead-value"), leadStartValue: $("#lead-start-value"), leadEndValue: $("#lead-end-value"), caption: $("#replay-caption"),
   controls: $("#replay-controls"), play: $("#play-button"), slider: $("#replay-slider"),
-  time: $("#time-readout"), timeEnd: $("#time-end"), kindFilter: $("#kind-filter"),
+  time: $("#time-readout"), timeEnd: $("#time-end"), hasReplayFilter: $("#has-replay-filter"),
   lostFilter: $("#lost-filter"), list: $("#slip-list"), count: $("#slip-count"),
   practiceSummary: $("#practice-summary"), practiceTeamColumn: $("#practice-team-column"), practiceBaronCounts: $("#practice-baron-counts"),
   practiceBaronFilm: $("#practice-baron-film"), practiceSlips: $("#practice-slips"),
   practiceDrill: $("#practice-drill"), practiceNote: $("#practice-note"),
   opponentPicker: $("#opponent-picker"), opponentSummary: $("#opponent-summary"), opponentSlips: $("#opponent-slips"),
   proofAnswer: $("#proof-answer"), proofSampleNote: $("#proof-sample-note"),
-  proofHeldUp: $("#proof-held-up"),
+  proofHeldUp: $("#proof-held-up"), proofHeldUpDetail: $("#proof-held-up-detail"),
   proofRateAnswer: $("#proof-rate-answer"), proofRateStats: $("#proof-rate-stats"), proofRatePower: $("#proof-rate-power"),
   proofRateHistogram: $("#proof-rate-histogram"), proofRateChart: $("#proof-rate-chart"),
   proofLossAnswer: $("#proof-loss-answer"), proofLossStats: $("#proof-loss-stats"),
@@ -61,7 +63,7 @@ const elements = {
 const state = {
   source: "data", index: null, team: null, detail: null, selectedSlip: null,
   page: "lessons", opponentId: null, currentTime: 0, speed: 4, timer: null, lastTick: 0, detailRequest: 0, opponentRequest: 0, listLimit: 10,
-  routeKind: null, routeGameId: null, routeStart: null,
+  routeKind: null, routeGameId: null, routeStart: null, kindFilter: "all",
 };
 
 function node(tag, className, text) {
@@ -173,7 +175,8 @@ async function chooseTeam(teamId) {
 
 function applySlipRoute() {
   const defaultKind = state.detail?.slips?.some((slip) => slip.frames?.length) ? "has-replay" : "all";
-  elements.kindFilter.value = state.routeKind || defaultKind;
+  state.kindFilter = state.routeKind || defaultKind;
+  elements.hasReplayFilter.checked = state.kindFilter === "has-replay" || (!state.routeKind && defaultKind === "has-replay");
   elements.lostFilter.checked = false;
   state.selectedSlip = null;
   if (!state.routeGameId || !state.detail) return;
@@ -244,7 +247,7 @@ function renderPages() {
 function renderSlipKindStrip() {
   if (!state.team || !state.index) return;
   elements.slipKindStrip.replaceChildren();
-  const activeKind = elements.kindFilter.value;
+  const activeKind = state.kindFilter === "has-replay" ? "all" : state.kindFilter;
   const leagueOutcomes = state.index.league?.kind_outcomes || {};
   const entries = [{ kind: "all", name: "All kinds", count: state.team.slips }];
   for (const kind of LESSON_KINDS) {
@@ -261,13 +264,10 @@ function renderSlipKindStrip() {
     button.type = "button";
     button.dataset.kind = item.kind;
     button.setAttribute("aria-pressed", String(activeKind === item.kind));
-    button.append(
-      node("strong", "", item.name),
-      node("span", "", `${number(item.count, 0)} slips`),
-      item.kind === "all" ? node("small", "", "Show every kind") : node("small", "", `League share lost: ${rateText(item.lossShare)}`),
-    );
+    button.title = item.kind === "all" ? "Show every kind of slip" : `${item.name}: ${rateText(item.lossShare)} of league games with this kind were lost`;
+    button.append(node("strong", "", item.name), node("span", "", number(item.count, 0)));
     button.addEventListener("click", () => {
-      elements.kindFilter.value = item.kind;
+      state.kindFilter = item.kind;
       state.listLimit = 10;
       renderSlipList();
       renderSlipKindStrip();
@@ -285,16 +285,6 @@ function proofDecision(question) {
   return Number(question.p) < 0.05 ? "Yes" : "We could not show it";
 }
 
-function proofSplitSentence(sensitivity, splitCount) {
-  if (sensitivity?.average === null || sensitivity?.average === undefined) {
-    return "Not enough eligible teams to calculate a split average.";
-  }
-  const average = Number(sensitivity.average);
-  if (!Number.isFinite(average)) return "Not enough eligible teams to calculate a split average.";
-  const splits = Number(splitCount) || 0;
-  return `Across ${number(splits, 0)} ways of splitting each team's matches, the link averaged ${average.toFixed(2)} (1 is a perfect match, 0 is none).`;
-}
-
 function proofSplitRange(sensitivity) {
   const lowValue = sensitivity?.middle_95?.low;
   const highValue = sensitivity?.middle_95?.high;
@@ -307,11 +297,35 @@ function proofSplitRange(sensitivity) {
   return `Middle 95% of split results: ${low.toFixed(2)} to ${high.toFixed(2)}. This shows how much the answer moves with the split; it is not a confidence interval.`;
 }
 
-function proofCompactMetrics(question) {
-  if (!question || question.p === null || question.p === undefined) return "Correlation and p-value not available.";
-  const correlation = Number(question.correlation);
-  const r = Number.isFinite(correlation) ? correlation.toFixed(2) : "not available";
-  return `Correlation ${r}; p = ${Number(question.p).toFixed(3)}.`;
+function proofCorrelationAnswer(sensitivity, splitCount, subject) {
+  if (sensitivity?.average === null || sensitivity?.average === undefined) return `The link for ${subject} is not available.`;
+  const average = Number(sensitivity?.average);
+  if (!Number.isFinite(average)) return `The link for ${subject} is not available.`;
+  const lowValue = sensitivity?.middle_95?.low;
+  const highValue = sensitivity?.middle_95?.high;
+  if (lowValue === null || lowValue === undefined || highValue === null || highValue === undefined) {
+    return `The link for ${subject} averaged ${average.toFixed(2)}, but the middle 95% of split results is unavailable.`;
+  }
+  const low = Number(lowValue);
+  const high = Number(highValue);
+  if (!Number.isFinite(low) || !Number.isFinite(high)) {
+    return `The link for ${subject} averaged ${average.toFixed(2)}, but the middle 95% of split results is unavailable.`;
+  }
+  const splits = number(splitCount, 0);
+  if (low <= 0 && high >= 0) {
+    return `Not from this data. The middle 95% of split results includes zero (${low.toFixed(2)} to ${high.toFixed(2)}); the link for ${subject} averaged ${average.toFixed(2)} across ${splits} splits.`;
+  }
+  return `Held up in part. The link for ${subject} averaged ${average.toFixed(2)} across ${splits} splits, with the middle 95% from ${low.toFixed(2)} to ${high.toFixed(2)}.`;
+}
+
+function proofRangeLabel(sensitivity, heldLabel = "Held up in part") {
+  const low = sensitivity?.middle_95?.low;
+  const high = sensitivity?.middle_95?.high;
+  if (low === null || low === undefined || high === null || high === undefined) return "Could not be judged";
+  const lower = Number(low);
+  const upper = Number(high);
+  if (!Number.isFinite(lower) || !Number.isFinite(upper)) return "Could not be judged";
+  return lower > 0 ? heldLabel : "Did not hold up";
 }
 
 function proofKindName(kind) {
@@ -351,7 +365,7 @@ function renderBaronPicture(headcounts) {
     card.append(
       marks,
       node("h2", "baron-headcount-title", panel.title),
-      node("strong", "baron-headcount-number", rateText(item[panel.rate])),
+      node("strong", `baron-headcount-number ${panel.meaning === "You take Baron" ? "you-take" : "they-take"}`, rateText(item[panel.rate])),
       node("span", "baron-headcount-meaning", panel.meaning),
       node("p", "baron-headcount-detail", `${panel.otherLabel} ${rateText(item[panel.otherRate])}. ${number(item.moments, 0)} moments in ${number(item.games, 0)} games.`),
     );
@@ -367,7 +381,6 @@ function renderLessons() {
   const lessons = state.index.lessons || {};
   const baron = lessons.baron || {};
   const headcounts = baron.headcounts || {};
-  const down = headcounts["4v5"] || {};
   elements.lessonsHeadline.textContent = "Ahead with Baron up? Count heads first.";
   const seasons = (state.index.seasons || []).map(Number).filter(Number.isFinite).sort((left, right) => left - right);
   const leagues = state.index.leagues || [];
@@ -379,10 +392,11 @@ function renderLessons() {
   const film = state.detail?.baron_film || [];
   const replayCount = film.filter((item) => item.frames?.length).length;
   if (replayCount) {
-    const link = node("a", "button-secondary", `${state.team.name} with one dead: they took Baron ${number(down.opponent_takes, 0)} of ${number(down.moments, 0)} times. Watch ${number(replayCount, 0)}`);
+    const action = baronFilmAction(state.team.name, state.team.baron_headcounts, replayCount);
+    const link = node("a", "button-secondary", action.text);
     link.href = addressFor("slips", state.team.team, null, { kind: "baron-down" });
     elements.lessonFilmAction.append(link);
-    if (Number(down.moments) < 30) elements.lessonFilmAction.append(node("small", "small-sample", "Small sample."));
+    if (action.smallSample) elements.lessonFilmAction.append(node("small", "small-sample", "Small sample."));
   } else {
     elements.lessonFilmAction.append(node("p", "", `No Baron replay available for ${state.team.name}.`));
   }
@@ -430,8 +444,7 @@ function renderLessons() {
       cell.style.backgroundColor = `rgba(40, 108, 87, ${0.08 + intensity * 0.32})`;
       cell.append(
         node("strong", "", rateText(item.slip_chance)),
-        node("small", "", `${number(item.slips, 0)} of ${number(item.observations, 0)} moments`),
-        node("small", "", `${rateText(item.loss_share)} lost · ${number(item.games_lost, 0)} of ${number(item.loss_sample_games, 0)} games`),
+        node("small", "", `${rateText(item.loss_share)} lost`),
       );
       row.append(cell);
     }
@@ -575,7 +588,25 @@ function renderProof() {
   const sensitivity = proof.split_sensitivity || {};
   const splitCount = Number(sensitivity.count) || 0;
   const teamRule = `The same eligibility rule applies in every split: at least ${number(proof.minimum_led_games, 0)} led games overall and ${number(proof.minimum_half_led_games, 0)} in each half.`;
-  elements.proofAnswer.textContent = "Can we tell which teams will let leads slip? Not from this data.";
+  const adjustedHeadcount = state.index.lessons?.baron?.adjusted || {};
+  const overallRatioValue = adjustedHeadcount.ratio;
+  const overallRatio = Number(overallRatioValue);
+  const overallRatioAvailable = overallRatioValue !== null && overallRatioValue !== undefined && Number.isFinite(overallRatio);
+  const lossAverageValue = sensitivity.led_loss?.average;
+  const rateAverageValue = sensitivity.rate?.average;
+  const lossAverage = Number(lossAverageValue);
+  const rateAverage = Number(rateAverageValue);
+  const lossAverageAvailable = lossAverageValue !== null && lossAverageValue !== undefined && Number.isFinite(lossAverage);
+  const rateAverageAvailable = rateAverageValue !== null && rateAverageValue !== undefined && Number.isFinite(rateAverage);
+  const lossLabel = proofRangeLabel(sensitivity.led_loss);
+  const rateLabel = proofRangeLabel(sensitivity.rate);
+  elements.proofAnswer.textContent = [
+    overallRatioAvailable
+      ? `Held up: One player down, the opponent took Baron ${overallRatio.toFixed(1)} times as often.`
+      : "Held up: The one-player-down Baron comparison could not be estimated.",
+    `${lossLabel}: The link between lost leads across halves averaged ${lossAverageAvailable ? lossAverage.toFixed(2) : "not available"}.`,
+    `${rateLabel}: The link between slip rates across halves averaged ${rateAverageAvailable ? rateAverage.toFixed(2) : "not available"}.`,
+  ].join("\n");
   elements.proofSampleNote.textContent = teamCount
     ? `${number(teamCount, 0)} teams qualify in the date split. ${teamRule} The dots show the date split; the histograms show random splits.`
     : `There are not enough teams with led games in both halves. ${teamRule}`;
@@ -589,16 +620,22 @@ function renderProof() {
       : `95% game-resample range ${Number(adjusted.lower).toFixed(2)}–${Number(adjusted.upper).toFixed(2)}`;
     return `${season}: ${Number(adjusted.ratio).toFixed(2)} (${range})`;
   });
-  elements.proofHeldUp.textContent = headcountResults.length
-    ? `With one player down (4v5), the opponent's Baron-take risk ratio relative to 5v5, adjusted for game time and lead, was ${headcountResults.join("; ")}. These are observed associations, not proof that head count alone caused the difference.`
+  const seasonRatios = headcountSeasons
+    .filter(([, item]) => item.adjusted?.ratio !== null && item.adjusted?.ratio !== undefined && Number.isFinite(Number(item.adjusted.ratio)))
+    .map(([season, item]) => `${Number(item.adjusted.ratio).toFixed(1)} times in ${season}`);
+  elements.proofHeldUp.textContent = overallRatioAvailable
+    ? `One player down, the opponent took Baron ${overallRatio.toFixed(1)} times as often. ${headcountSeasons.length === 2 && seasonRatios.length === 2 ? `It held in both seasons: ${seasonRatios.join(", ")}.` : seasonRatios.length ? `It held in ${seasonRatios.join(", ")}.` : "Season-level comparisons were not available."}`
     : "The head-count comparison could not be estimated for the seasons in this data.";
-  elements.proofRateAnswer.textContent = proofSplitSentence(sensitivity.rate, splitCount);
+  elements.proofHeldUpDetail.textContent = headcountResults.length
+    ? `Adjusted for game time and lead; 95% game-resample ranges: ${headcountResults.join("; ")}. These are observed associations, not proof that head count alone caused the difference.`
+    : "Adjusted head-count estimates and game-resample ranges are unavailable.";
+  elements.proofRateAnswer.textContent = proofCorrelationAnswer(sensitivity.rate, splitCount, "slip rates");
   elements.proofRateStats.textContent = proofSplitRange(sensitivity.rate);
   const power = proof.slip_rate_power || {};
   elements.proofRatePower.textContent = power.available
     ? `Teams differ by only about ${Math.round(Number(power.coefficient_variation) * 100)}% once luck is removed, and a typical team has about ${Math.round(Number(power.typical_slips_per_half))} slips in each half. Even a real difference that size would show a link of only about ${Number(power.average_correlation).toFixed(1)}.`
     : "Not enough eligible teams to estimate how much slip rates differ beyond luck.";
-  elements.proofLossAnswer.textContent = `Not from this data. ${proofSplitSentence(sensitivity.led_loss, splitCount)}`;
+  elements.proofLossAnswer.textContent = proofLedLossAnswer(sensitivity.led_loss);
   elements.proofLossStats.textContent = proofSplitRange(sensitivity.led_loss);
   renderProofScatter(elements.proofRateChart, proof.rate, "Slip rate");
   renderProofScatter(elements.proofLossChart, proof.led_loss, "Share of led games lost");
@@ -608,16 +645,12 @@ function renderProof() {
   elements.proofKinds.replaceChildren();
   for (const item of proof.kinds || []) {
     const decision = proofDecision(item);
-    const row = node("li", "");
-    const label = proofKindName(item.kind).toLowerCase();
-    const result = decision === "Yes"
-      ? `Yes. The share of ${label} slips carried over.`
-      : decision === "Not shown"
-        ? `We could not test whether the share of ${label} slips carried over.`
-        : `We could not show that the share of ${label} slips carried over.`;
+    const row = node("tr");
     row.append(
-      node("strong", "", result),
-      node("small", "proof-note", proofCompactMetrics(item)),
+      node("th", "", proofKindName(item.kind)),
+      node("td", "", decision === "Yes" ? "Held up" : decision === "Not shown" ? "Not tested" : "Not shown"),
+      node("td", "", Number.isFinite(Number(item.correlation)) ? Number(item.correlation).toFixed(2) : "not available"),
+      node("td", "", item.p === null || item.p === undefined ? "not available" : Number(item.p).toFixed(3)),
     );
     elements.proofKinds.append(row);
   }
@@ -630,7 +663,7 @@ function renderProof() {
     elements.proofPractical.textContent = `This mostly reflects team strength: stronger teams can both have fewer slips and lose fewer led games, so this is not evidence that reducing slips caused the difference. ${describe("Highest earlier slip-rate third", practical.high)} ${describe("Lowest earlier slip-rate third", practical.low)}`;
   }
 
-  elements.proofFairness.textContent = `Not from this data. ${proofSplitSentence(sensitivity.fairness, splitCount)}`;
+  elements.proofFairness.textContent = proofCorrelationAnswer(sensitivity.fairness, splitCount, "strength-adjusted led-game loss");
   elements.proofFairnessStats.textContent = proofSplitRange(sensitivity.fairness);
   renderProofHistogram(elements.proofFairnessHistogram, sensitivity.fairness, "Strength-adjusted led-game loss share");
 
@@ -790,11 +823,13 @@ function detailsFor(slip) {
 }
 
 function renderSlipList(selectDefault = false) {
-  const baronView = elements.kindFilter.value === "baron-down";
+  const baronView = state.kindFilter === "baron-down";
   const slips = baronView
     ? state.detail?.baron_film || []
     : state.detail?.slips || [];
-  const filtered = filterSlips(slips, elements.kindFilter.value, elements.lostFilter.checked);
+  const filterKind = baronView ? "all" : state.kindFilter;
+  const filtered = filterSlips(slips, filterKind, elements.lostFilter.checked)
+    .filter((slip) => !elements.hasReplayFilter.checked || slip.frames?.length);
   const visible = baronView ? replayFirstSlips(filtered) : recentFirstSlips(filtered);
   const displayed = visible.slice(0, state.listLimit);
   if (selectDefault || !displayed.includes(state.selectedSlip)) {
@@ -822,6 +857,8 @@ function renderSlipList(selectDefault = false) {
       const gameNumber = slip.game === null || slip.game === undefined ? "?" : number(slip.game, 0);
       const metadata = [slip.date || "Date not recorded", `Game ${gameNumber}`, `${titleCase(slip.side)} side`];
       if (slip.event) metadata.push(`${slip.event}${slip.stage ? `, ${slip.stage}` : ""}`);
+      const leagueShare = state.index.league?.kind_outcomes?.[slip.kind]?.loss_share;
+      if (leagueShare !== null && leagueShare !== undefined) metadata.push(`League share lost: ${rateText(leagueShare)}`);
       button.append(
         heading,
         node("p", "slip-meta", metadata.join(" · ")),
@@ -1142,10 +1179,9 @@ function installControls() {
   document.querySelectorAll("[data-speed]").forEach((button) => {
     button.addEventListener("click", () => setSpeed(Number(button.dataset.speed)));
   });
-  elements.kindFilter.addEventListener("change", () => {
+  elements.hasReplayFilter.addEventListener("change", () => {
     state.listLimit = 10;
     renderSlipList();
-    renderSlipKindStrip();
   });
   elements.lostFilter.addEventListener("change", () => {
     state.listLimit = 10;

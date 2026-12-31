@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .baron import analyze_baron
-from .feed import read_series
+from .feed import normalize_game, read_series
 from .proof import analyze_proof
 from .sample import write_sample
 from .slips import LEAD_THRESHOLD, SLIP_DROP, SLIP_KINDS, SLIP_WINDOW, find_slips, lead_at, replay, replay_window, team_table
@@ -26,7 +26,7 @@ def _read_games(path):
         for line_number, line in enumerate(source, 1):
             if line.strip():
                 try:
-                    games.append(json.loads(line))
+                    games.append(normalize_game(json.loads(line)))
                 except json.JSONDecodeError as error:
                     raise ValueError(f"Invalid game JSON on line {line_number} of {path}: {error}") from error
     return games
@@ -442,6 +442,7 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
 
         team_path = output / _team_file_name(team_id)
         base = {"team": team_id, "name": row["name"], "games": matches, "slips": slips, "baron_film": film}
+        film_games = {id(item): item.pop("_game", None) for item in film}
         film_frames = [(item, item.pop("frames")) for item in film if "frames" in item]
         replay_game_ids = {str(slip.get("game_id")) for slip, _ in distinct}
         replay_game_ids.update(str(item.get("game_id")) for item, _ in film_frames)
@@ -450,7 +451,7 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
         if len(payload) >= TEAM_FILE_LIMIT:
             raise ValueError(f"Team file without replay frames exceeds 400 KB: {team_path}")
         for item, frames in film_frames:
-            game = item.pop("_game", None)
+            game = film_games.get(id(item))
             if not game or not game.get("players") or not game.get("teams"):
                 raise ValueError(f"Baron replay for game {item.get('game_id')} is missing its source game")
             item["frames"] = _compact_frames(frames, game)

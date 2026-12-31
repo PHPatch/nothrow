@@ -19,6 +19,41 @@ export function formatRate(value) {
   }).format(rate);
 }
 
+export function baronFilmAction(teamName, headcounts, replayCount) {
+  const down = headcounts?.["4v5"] || {};
+  const takes = Number(down.opponent_takes) || 0;
+  const moments = Number(down.moments) || 0;
+  return {
+    text: `${teamName} with one dead: they took Baron ${formatNumber(takes)} of ${formatNumber(moments)} times. Watch ${formatNumber(replayCount)}`,
+    smallSample: moments < 30,
+  };
+}
+
+export function proofLedLossAnswer(sensitivity) {
+  if (sensitivity?.average === null || sensitivity?.average === undefined) {
+    return "The link between lost leads across match halves is not available.";
+  }
+  const average = Number(sensitivity?.average);
+  if (!Number.isFinite(average)) return "The link between lost leads across match halves is not available.";
+  const lowValue = sensitivity?.middle_95?.low;
+  const highValue = sensitivity?.middle_95?.high;
+  if (lowValue === null || lowValue === undefined || highValue === null || highValue === undefined) {
+    return `The link averaged ${average.toFixed(2)}, but the middle 95% of split results is unavailable.`;
+  }
+  const low = Number(lowValue);
+  const high = Number(highValue);
+  if (!Number.isFinite(low) || !Number.isFinite(high)) {
+    return `The link averaged ${average.toFixed(2)}, but the middle 95% of split results is unavailable.`;
+  }
+  if (low <= 0 && high >= 0) {
+    return `Not from this data. The middle 95% of split results includes zero (${low.toFixed(2)} to ${high.toFixed(2)}); the link averaged ${average.toFixed(2)}.`;
+  }
+  if (low > 0) {
+    return `Partly. Teams that lost more leads in one half of their matches tended to in the other: the link averaged ${average.toFixed(2)}. Most of that is team strength (see below).`;
+  }
+  return `No. Teams that lost more leads in one half of their matches tended to lose fewer in the other: the link averaged ${average.toFixed(2)}.`;
+}
+
 export function mapPoint(x, y) {
   return {
     x: 28 + (Number(x) - 300) / (16000 - 300) * 584,
