@@ -1,0 +1,17 @@
+Step 2: find the slips. Read PLAN.md and holdlead/feed.py first. New file `holdlead/slips.py`, tests first.
+
+1. `lead_at(game, team, t)`: gold lead of a team at second t, using the last known gold row (binary search).
+2. `find_slips(game, team)`: step through the game every 5 seconds from 12:00. A slip starts at t when the lead at t is 2,000 or more and the lead at t+90 is at least 1,500 lower. Use the start inside the next 60 seconds that gives the largest drop, then continue from start+90 so slips never overlap. Never look past the end of the game.
+3. Each slip has: start, lead_before, lead_after, lost (the drop), deaths (own players killed in the window: t, name, champion, at), taken (what the opponent took: baron, dragon, elder, atakhan, herald, towers), won (did the team still win), and `kind`:
+   - "fight": 3 or more own deaths within any 30 seconds of the window
+   - "caught-objective": 1 or 2 own deaths, then the opponent takes baron, dragon, elder or atakhan
+   - "caught": 1 or more own deaths, none of the above
+   - "objective": no own deaths before the opponent takes baron, dragon, elder or atakhan
+   - "map": anything else (towers, waves and farm)
+   Check them in that order.
+4. `lead_minutes(game, team)`: minutes the team was 2,000 or more ahead after 12:00.
+5. `team_table(games)`: per team: games, games_led (at least 1 lead minute), led_lost (led and lost the game), lead_minutes, slips, rate (slips per 10 lead minutes), kinds (counts), and won/lost split of led games by 0, 1, or 2+ slips. Also one row for the whole league. For comparing a team with the league, leave that team out of the league.
+6. `replay(game, slip)`: frames every 3 seconds from 15 seconds before the slip to 10 seconds after it: for each of the 10 players [x, y, alive], both golds, plus the events in that time. Round positions to 50 units. Straight-line positions between known points up to 20 seconds apart; hold the last one otherwise.
+
+Use the invented sample to test. Northgate's rate must come out well above the league and Harbor Five's well below. Edge cases: a lead that ends exactly at 1,500 lost, a slip in the last 90 seconds, a team that never leads, two slips in a row, gold rows missing for a minute.
+Run all tests. Don't commit.
