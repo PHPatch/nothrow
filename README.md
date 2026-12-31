@@ -1,6 +1,6 @@
-# Hold the Lead
+# NoThrow
 
-Hold the Lead is a browser film-review tool that helps League of Legends coaches inspect Baron takes and sharp drops in gold leads.
+NoThrow is a browser film-review tool that helps League of Legends coaches inspect Baron takes and sharp drops in gold leads.
 
 ## Finding
 
@@ -31,7 +31,9 @@ From the project directory:
 
 ```sh
 python -m pip install -r requirements.txt
-python -m holdlead.build --sample
+python -m pytest
+node --test tests/core.test.mjs
+python -m nothrow.build --sample
 python -m http.server 8000 --directory web
 ```
 

@@ -4,9 +4,9 @@ from pathlib import Path
 
 import zstandard
 
-from holdlead.feed import _merge_partial, read_series
-from holdlead.ingest import main
-from holdlead.sample import write_sample
+from nothrow.feed import _merge_partial, read_series
+from nothrow.ingest import main
+from nothrow.sample import write_sample
 
 
 def player(player_id, name, team_id, x, y, champion="Aatrox", alive=True):

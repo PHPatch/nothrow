@@ -1,7 +1,7 @@
-from holdlead.feed import read_series
-from holdlead.proof import _game_totals
-from holdlead.sample import write_sample
-from holdlead.slips import find_slips, game_led, lead_at, lead_minutes, replay, team_table
+from nothrow.feed import read_series
+from nothrow.proof import _game_totals
+from nothrow.sample import write_sample
+from nothrow.slips import find_slips, game_led, lead_at, lead_minutes, replay, team_table
 
 
 BLUE = "blue-id"
@@ -180,7 +180,7 @@ def test_team_table_buckets_led_games_by_slips_and_outcome():
 
 
 def test_team_table_counts_kind_games_once_and_tracks_losses(monkeypatch):
-    import holdlead.slips as slip_module
+    import nothrow.slips as slip_module
 
     games = [
         game([], winner=RED),

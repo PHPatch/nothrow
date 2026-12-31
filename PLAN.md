@@ -1,4 +1,4 @@
-# Hold the Lead: plan
+# NoThrow: plan
 
 For League of Legends coaches. It finds the moments when a team was ahead and let it slip, replays them, and turns them into practice.
 

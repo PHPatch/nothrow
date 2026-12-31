@@ -619,8 +619,8 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Build the static Hold the Lead web data.")
-    parser.add_argument("--sample", action="store_true", help="build invented sample data under web/sample")
+    parser = argparse.ArgumentParser(description="Build the static NoThrow web data.")
+    parser.add_argument("--sample", action="store_true", help="build NoThrow invented sample data under web/sample")
     parser.add_argument("--replays", type=int, help="up to this many replays per team, prioritizing each slip kind (default: 10)")
     parser.add_argument("--input", type=Path, help="normalized games JSONL (defaults to cache/games.jsonl)")
     parser.add_argument("--output", type=Path, help="output directory (defaults to web/data or web/sample)")
@@ -630,12 +630,12 @@ def main(argv=None):
 
     output = args.output or ROOT / "web" / ("sample" if args.sample else "data")
     if args.sample:
-        with tempfile.TemporaryDirectory(prefix="holdlead-sample-", dir=ROOT) as temporary:
+        with tempfile.TemporaryDirectory(prefix="nothrow-sample-", dir=ROOT) as temporary:
             games = _sample_games(Path(temporary))
     else:
         input_path = args.input or ROOT / "cache" / "games.jsonl"
         if not input_path.is_file():
-            parser.error(f"normalized games file not found: {input_path} (run holdlead.ingest first)")
+            parser.error(f"normalized games file not found: {input_path} (run nothrow.ingest first)")
         games = _read_games(input_path)
 
     result = build_data(

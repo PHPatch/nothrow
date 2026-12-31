@@ -36,7 +36,7 @@ import {
 const $ = (selector) => document.querySelector(selector);
 const elements = {
   main: $("main"), loading: $("#loading-status"), sampleNotice: $("#sample-notice"), error: $("#load-error"), picker: $("#team-picker"),
-  pageTitle: $("#page-title"), lessonsNav: $("#lessons-nav"), slipsNav: $("#slips-nav"), practiceNav: $("#practice-nav"), opponentNav: $("#opponent-nav"),
+  pageTitle: $("#page-title"), brandTagline: $("#brand-tagline"), lessonsNav: $("#lessons-nav"), slipsNav: $("#slips-nav"), practiceNav: $("#practice-nav"), opponentNav: $("#opponent-nav"),
   proofNav: $("#proof-nav"), lessonsPage: $("#lessons-page"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"),
   lessonsHeadline: $("#lessons-headline"), lessonBaronPicture: $("#lesson-baron-picture"),
   lessonEpisodePicture: $("#lesson-episode-picture"), lessonScope: $("#lesson-scope"),
@@ -253,6 +253,7 @@ function renderPages() {
   elements.pageTitle.textContent = pages[state.page].title;
   elements.pageTitle.classList.toggle("visually-hidden", state.page === "lessons");
   elements.lessonsHeadline.hidden = state.page !== "lessons";
+  elements.brandTagline.hidden = state.page !== "lessons";
   const browserPageNames = {
     lessons: "lessons",
     slips: "slips",
@@ -260,7 +261,7 @@ function renderPages() {
     opponent: "next opponent",
     proof: "proof",
   };
-  document.title = `${state.team.name} ${browserPageNames[state.page]} - Hold the Lead`;
+  document.title = `${state.team.name} ${browserPageNames[state.page]} - NoThrow`;
   elements.picker.value = state.team.team;
   renderLessons();
   renderSlipKindStrip();
@@ -462,7 +463,7 @@ function renderLessons() {
   const groups = episodes.by_group || {};
   elements.lessonsHeadline.textContent = "One down with Baron up? Don't lose another.";
   renderEpisodePicture(groups);
-  elements.lessonScope.textContent = `Groups are fixed 20 seconds after the first death; Barons counted in the 60 seconds after that. ${number(summary.episodes, 0)} cases in ${number(summary.games, 0)} matches. These counts show a link, not proof of cause.${state.index.invented ? " Invented sample data." : ""}`;
+  elements.lessonScope.textContent = `Groups are fixed 20 seconds after the first death; Barons counted in the 60 seconds after that. ${number(summary.episodes, 0)} cases in ${number(summary.games, 0)} matches. These counts show a link, not proof of cause.${state.index.invented ? " NoThrow invented sample data." : ""}`;
   renderBaronPicture(headcounts);
   elements.lessonHeadcountScope.textContent = "Barons counted in the 90 seconds after each recorded headcount while ahead by 2,000 or more; counts are not unique matches.";
   elements.lessonFilmAction.replaceChildren();

@@ -1,7 +1,7 @@
 import random
 from datetime import date, timedelta
 
-from holdlead.proof import (
+from nothrow.proof import (
     _slip_buckets,
     analyze_proof,
     simulate_slip_rate_carryover,

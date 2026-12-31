@@ -55,13 +55,13 @@ def _summary(records, path_count, dropped):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Normalize League match series into game records.")
+    parser = argparse.ArgumentParser(description="Normalize League match series into NoThrow game records.")
     parser.add_argument("--data", default="../stl-hackathon-2026-grid-starter", help="dataset root containing lol/ series feeds")
     parser.add_argument("--sample", action="store_true", help="ingest the deterministic invented sample feeds")
     args = parser.parse_args(argv)
 
     if args.sample:
-        with tempfile.TemporaryDirectory(prefix="holdlead-sample-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="nothrow-sample-") as temporary:
             write_sample(temporary)
             paths = _series_paths(temporary)
             records, dropped = _read_all(paths)

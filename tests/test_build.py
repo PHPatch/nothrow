@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-import holdlead.build as build_module
-from holdlead.build import TEAM_FILE_LIMIT, _baron_film, _baron_headcounts, _compact_frames, _episode_film, _lead_slip_cells, _league_codes, _period_summary, _read_games, _slip_text, _validate_replay_frames, build_data
-from holdlead.feed import read_series
-from holdlead.sample import write_sample
-from holdlead.slips import lead_at
+import nothrow.build as build_module
+from nothrow.build import TEAM_FILE_LIMIT, _baron_film, _baron_headcounts, _compact_frames, _episode_film, _lead_slip_cells, _league_codes, _period_summary, _read_games, _slip_text, _validate_replay_frames, build_data
+from nothrow.feed import read_series
+from nothrow.sample import write_sample
+from nothrow.slips import lead_at
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -486,7 +486,6 @@ def test_wide_replay_uses_normal_flow_and_keeps_controls_reachable():
     assert map_end < controls < gold_line
     assert 'id="map-player-list"' in html
     assert "overflow-x: clip" in css
-    assert "Hold the Lead</p>" not in html
     assert "Watch the moment" not in html
     assert "Lead-loss moments" not in html
 
@@ -514,11 +513,44 @@ def test_film_session_replay_links_print_button_and_shared_favicon_are_present()
     assert "proofCorrelationAnswer(sensitivity.rate, splitCount, \"slip rates\")" in app
     assert "it is not a confidence interval" in app
     assert 'id="proof-rate-histogram"' in html and 'id="proof-fairness-histogram"' in html
-    assert "document.title = `${state.team.name} ${browserPageNames[state.page]} - Hold the Lead`" in app
+    assert "document.title = `${state.team.name} ${browserPageNames[state.page]} - NoThrow`" in app
     assert '"No replay in demo"' in app
     assert 'node("div", "opponent-slip-link opponent-no-replay")' in app
     assert "data:image/svg+xml," in html
     assert ".practice-print-button { display: none !important; }" in css
+
+
+def test_nothrow_branding_is_used_on_lessons_browser_titles_and_print():
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    assert "<title>NoThrow</title>" in html
+    assert 'aria-label="NoThrow home">NoThrow</a>' in html
+    assert '<small id="brand-tagline" hidden>For League of Legends coaches: see how leads are lost, and what to practise.</small>' in html
+    assert "document.title = `${state.team.name} ${browserPageNames[state.page]} - NoThrow`" in app
+    assert 'elements.brandTagline.hidden = state.page !== "lessons"' in app
+    assert '" NoThrow invented sample data."' in app
+    assert 'Invented NoThrow sample data' in html
+    assert '<h1 id="practice-print-title" class="visually-hidden practice-print-title">NoThrow — Film session</h1>' in html
+
+
+def test_legacy_product_and_package_names_are_absent_outside_junie_history():
+    legacy_brand = " ".join(("Hold", "the", "Lead")).casefold()
+    legacy_package = "".join(("hold", "lead"))
+
+    for path in ROOT.rglob("*"):
+        relative = path.relative_to(ROOT)
+        if (
+            not path.is_file()
+            or any(part in {".git", ".pytest_cache", "__pycache__"} for part in relative.parts)
+            or relative.parts[:2] == ("docs", "junie")
+        ):
+            continue
+        assert legacy_brand not in str(relative).casefold()
+        assert legacy_package not in str(relative).casefold()
+        content = path.read_text(encoding="utf-8", errors="ignore").casefold()
+        assert legacy_brand not in content
+        assert legacy_package not in content
 
 
 def test_film_and_opponent_copy_replay_layout_and_print_rules_match_the_review():

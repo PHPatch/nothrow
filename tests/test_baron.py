@@ -1,4 +1,4 @@
-from holdlead.baron import _mh_risk_ratio, analyze_baron, baron_moments
+from nothrow.baron import _mh_risk_ratio, analyze_baron, baron_moments
 
 
 BLUE = "blue"

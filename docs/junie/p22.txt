@@ -1,0 +1,4 @@
+Rename the product from "Hold the Lead" to "NoThrow" (one word, capital N and T). In League of Legends a "throw" is losing a game you were winning.
+Everywhere a person sees it: page titles, header, print page, README.md, PLAN.md, messages, sample labels. The Python package holdlead becomes nothrow (use git mv, fix imports, tests, commands in README and guidelines). Under the header name, on Lessons only, small: "For League of Legends coaches: see how leads are lost, and what to practise."
+Leave the old prompts docs/junie/p1.txt to p21.txt exactly as they are: they are history. In docs/junie/README.md add steps 21 and 22 and one line: "Until step 22 the app was called Hold the Lead."
+The tab icon stays. Test that no visible page text and no file outside docs/junie has the old name. Run all tests, rebuild the sample, don't commit.

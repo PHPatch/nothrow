@@ -1,4 +1,4 @@
-from holdlead.episodes import analyze_episodes, find_episodes
+from nothrow.episodes import analyze_episodes, find_episodes
 
 
 BLUE = "blue"
