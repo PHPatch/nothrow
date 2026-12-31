@@ -1,0 +1,11 @@
+The Proof page uses one split of each team's games into an earlier and a later half. A separate check shows the answer moves with where the line falls: 0.03 when the halves have equal games, 0.14 when they have equal matches, and about 0.13 on average over 1,000 random splits. Make the test steady.
+
+1. proof.py: keep the date split, and add 1,000 random splits with a fixed seed. Each split puts whole series of a team in one half or the other, halves with equal numbers of series (give or take one). Same eligibility rules in every split. For slip rate, for the share of led games lost, and for that share after allowing for team strength, report the average correlation and the range holding the middle 95% of splits. Be exact about what that range is: it shows how much the answer moves with the split; it is not a confidence interval. Keep it fast: compute per-series totals once, and only add them up in each split. Under 20 seconds on 1,700 games.
+2. Add a "could we have seen it?" check for slip rate: estimate how much teams truly differ beyond luck (observed spread minus the Poisson part), then simulate 2,000 seasons with that spread and our real lead minutes, and report the average correlation we should expect. On the real matches a separate check gives about 0.2, with single results from about -0.16 to 0.55.
+3. Proof page wording, built from the numbers:
+   - "Can we tell which teams will let leads slip? Not from this data." Then: "Across 1,000 ways of splitting each team's matches, the link averaged 0.13 (1 is a perfect match, 0 is none)." Then why: "Teams differ by only about 15% once luck is removed, and a typical team has about 17 slips in each half. Even a real difference that size would show a link of only about 0.2."
+   - The same style for lost leads and team strength.
+   Show the 1,000 results as a small histogram with a line at zero, plus the date-split scatter that is there now.
+4. README: one paragraph, "An idea we dropped", saying we planned to predict which opponent throws leads, tested it, and took it out.
+5. Tests: a made-up league where teams truly differ a lot must give a high average, one with no differences must sit near zero, whole series are never split, same seed gives the same result, and the simulation is close to the known answer on made-up data.
+Run all tests and rebuild the sample. Don't commit.

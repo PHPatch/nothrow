@@ -201,15 +201,18 @@
         <p id="proof-sample-note" class="proof-note"></p>
         <div class="proof-grid">
           <section aria-labelledby="proof-rate-title">
-            <h2 id="proof-rate-title">Does slip rate carry over?</h2>
+            <h2 id="proof-rate-title">Can we tell which teams let leads slip?</h2>
             <p id="proof-rate-answer" class="proof-result"></p>
             <small id="proof-rate-stats" class="proof-note"></small>
+            <p id="proof-rate-power" class="proof-note"></p>
+            <div id="proof-rate-histogram"></div>
             <div id="proof-rate-chart"></div>
           </section>
           <section aria-labelledby="proof-loss-title">
-            <h2 id="proof-loss-title">Does the share of led games lost carry over?</h2>
+            <h2 id="proof-loss-title">Can we tell which teams lose more led games?</h2>
             <p id="proof-loss-answer" class="proof-result"></p>
             <small id="proof-loss-stats" class="proof-note"></small>
+            <div id="proof-loss-histogram"></div>
             <div id="proof-loss-chart"></div>
           </section>
         </div>
@@ -222,9 +225,10 @@
           <p id="proof-practical"></p>
         </section>
         <section class="proof-section" aria-labelledby="proof-fairness-title">
-          <h2 id="proof-fairness-title">A fairness check</h2>
+          <h2 id="proof-fairness-title">Does the link remain after allowing for team strength?</h2>
           <p id="proof-fairness" class="proof-result"></p>
           <small id="proof-fairness-stats" class="proof-note"></small>
+          <div id="proof-fairness-histogram"></div>
         </section>
         <section class="proof-section" aria-labelledby="proof-buckets-title">
           <h2 id="proof-buckets-title">Games by number of slips</h2>
@@ -236,7 +240,7 @@
           <ul class="proof-list">
             <li>It shows what happened, not why.</li>
             <li>Positions are known only when something was recorded.</li>
-            <li>One split of the data is one test.</li>
+            <li>The middle 95% range shows how much the answer moves with the split; it is not a confidence interval.</li>
           </ul>
         </section>
       </section>

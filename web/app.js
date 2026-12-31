@@ -46,10 +46,13 @@ const elements = {
   practiceKinds: $("#practice-kinds"), practiceNote: $("#practice-note"),
   opponentPicker: $("#opponent-picker"), opponentSummary: $("#opponent-summary"), opponentSlips: $("#opponent-slips"),
   proofAnswer: $("#proof-answer"), proofSampleNote: $("#proof-sample-note"),
-  proofRateAnswer: $("#proof-rate-answer"), proofRateStats: $("#proof-rate-stats"), proofRateChart: $("#proof-rate-chart"),
-  proofLossAnswer: $("#proof-loss-answer"), proofLossStats: $("#proof-loss-stats"), proofLossChart: $("#proof-loss-chart"),
+  proofRateAnswer: $("#proof-rate-answer"), proofRateStats: $("#proof-rate-stats"), proofRatePower: $("#proof-rate-power"),
+  proofRateHistogram: $("#proof-rate-histogram"), proofRateChart: $("#proof-rate-chart"),
+  proofLossAnswer: $("#proof-loss-answer"), proofLossStats: $("#proof-loss-stats"),
+  proofLossHistogram: $("#proof-loss-histogram"), proofLossChart: $("#proof-loss-chart"),
   proofKinds: $("#proof-kinds"), proofPractical: $("#proof-practical"),
-  proofFairness: $("#proof-fairness"), proofFairnessStats: $("#proof-fairness-stats"), proofBuckets: $("#proof-buckets"),
+  proofFairness: $("#proof-fairness"), proofFairnessStats: $("#proof-fairness-stats"),
+  proofFairnessHistogram: $("#proof-fairness-histogram"), proofBuckets: $("#proof-buckets"),
 };
 
 const state = {
@@ -239,19 +242,26 @@ function proofDecision(question) {
   return Number(question.p) < 0.05 ? "Yes" : "We could not show it";
 }
 
-function proofStatement(question, positive, negative) {
-  const decision = proofDecision(question);
-  if (decision === "Not shown") return "We could not show it. There was not enough variation to test this.";
-  return decision === "Yes" ? positive : negative;
+function proofSplitSentence(sensitivity, splitCount) {
+  if (sensitivity?.average === null || sensitivity?.average === undefined) {
+    return "Not enough eligible teams to calculate a split average.";
+  }
+  const average = Number(sensitivity.average);
+  if (!Number.isFinite(average)) return "Not enough eligible teams to calculate a split average.";
+  const splits = Number(splitCount) || 0;
+  return `Across ${number(splits, 0)} ways of splitting each team's matches, the link averaged ${average.toFixed(2)} (1 is a perfect match, 0 is none).`;
 }
 
-function proofMetrics(question, teamCount) {
-  if (!question || question.p === null || question.p === undefined) {
-    return `Across ${number(teamCount, 0)} teams; not enough variation to test.`;
+function proofSplitRange(sensitivity) {
+  const lowValue = sensitivity?.middle_95?.low;
+  const highValue = sensitivity?.middle_95?.high;
+  if (lowValue === null || lowValue === undefined || highValue === null || highValue === undefined) {
+    return "The middle 95% range is not available.";
   }
-  const correlation = Number(question.correlation);
-  const r = Number.isFinite(correlation) ? correlation.toFixed(2) : "not available";
-  return `Across ${number(teamCount, 0)} teams. Correlation ${r}; p = ${Number(question.p).toFixed(3)}.`;
+  const low = Number(lowValue);
+  const high = Number(highValue);
+  if (!Number.isFinite(low) || !Number.isFinite(high)) return "The middle 95% range is not available.";
+  return `Middle 95% of split results: ${low.toFixed(2)} to ${high.toFixed(2)}. This shows how much the answer moves with the split; it is not a confidence interval.`;
 }
 
 function proofCompactMetrics(question) {
@@ -407,36 +417,89 @@ function renderProofScatter(container, question, title) {
     dot.append(label);
     svg.append(dot);
   }
-  container.append(svg, node("p", "proof-note", "The picked team is circled when it is in this test."));
+  container.append(svg, node("p", "proof-note", "Date-ordered split; the picked team is circled when it is in this test."));
+}
+
+function renderProofHistogram(container, sensitivity, title) {
+  container.replaceChildren();
+  const values = (sensitivity?.correlations || []).filter((value) => typeof value === "number" && Number.isFinite(value));
+  if (!values.length) {
+    container.append(node("p", "proof-note", "Not enough eligible teams for a split histogram."));
+    return;
+  }
+  const bins = Array(20).fill(0);
+  for (const value of values) {
+    const index = Math.max(0, Math.min(bins.length - 1, Math.floor((Number(value) + 1) * bins.length / 2)));
+    bins[index] += 1;
+  }
+  const width = 340;
+  const height = 126;
+  const left = 24;
+  const top = 8;
+  const plotWidth = 300;
+  const plotHeight = 82;
+  const maximum = Math.max(1, ...bins);
+  const svg = svgElement("svg", {
+    viewBox: `0 0 ${width} ${height}`,
+    class: "proof-histogram",
+    role: "img",
+    "aria-label": `${title}: histogram of ${number(values.length, 0)} random-split correlations, with a vertical reference line at zero.`,
+  });
+  const barWidth = plotWidth / bins.length;
+  bins.forEach((count, index) => {
+    const barHeight = count / maximum * plotHeight;
+    svg.append(svgElement("rect", {
+      x: left + index * barWidth + 1,
+      y: top + plotHeight - barHeight,
+      width: Math.max(1, barWidth - 2),
+      height: barHeight,
+      class: "proof-histogram-bar",
+    }));
+  });
+  svg.append(svgElement("path", {
+    d: `M ${left} ${top + plotHeight} H ${left + plotWidth}`,
+    class: "proof-axis",
+  }));
+  svg.append(svgElement("path", {
+    d: `M ${left + plotWidth / 2} ${top} V ${top + plotHeight}`,
+    class: "proof-zero-line",
+  }));
+  for (const [label, fraction] of [["-1", 0], ["0", 0.5], ["1", 1]]) {
+    const tick = svgElement("text", {
+      x: left + plotWidth * fraction,
+      y: top + plotHeight + 16,
+      class: "proof-tick",
+      "text-anchor": fraction === 0 ? "start" : fraction === 1 ? "end" : "middle",
+    });
+    tick.textContent = label;
+    svg.append(tick);
+  }
+  container.append(svg, node("p", "proof-note", `${number(values.length, 0)} valid results. Vertical line marks zero correlation.`));
 }
 
 function renderProof() {
   if (!state.index || !state.team) return;
   const proof = state.index.proof || {};
   const teamCount = Number(proof.eligible_teams) || 0;
-  const fairnessDecision = proofDecision(proof.fairness);
-  const rateText = proofStatement(proof.rate, "A team's slip rate carried over.", "We could not show that a team's slip rate carries over.");
-  const lossPositive = "Teams that lost more leads early also lost more later.";
-  const lossText = proofStatement(proof.led_loss, lossPositive, "We could not show that teams that lost more leads early also lost more later.");
-  const fairnessText = fairnessDecision === "We could not show it"
-    ? "Most of that is team strength."
-    : fairnessDecision === "Yes" ? "Team strength does not explain most of that relationship." : "The team-strength check was inconclusive.";
-  elements.proofAnswer.textContent = proofDecision(proof.led_loss) === "Yes" && fairnessDecision === "We could not show it"
-    ? `${rateText} ${lossPositive.slice(0, -1)}, but most of that is team strength.`
-    : `${rateText} ${lossText} ${fairnessText}`;
+  const sensitivity = proof.split_sensitivity || {};
+  const splitCount = Number(sensitivity.count) || 0;
+  const teamRule = `The same eligibility rule applies in every split: at least ${number(proof.minimum_led_games, 0)} led games overall and ${number(proof.minimum_half_led_games, 0)} in each half.`;
+  elements.proofAnswer.textContent = "Can we tell which teams will let leads slip? Not from this data.";
   elements.proofSampleNote.textContent = teamCount
-    ? `This split includes ${number(teamCount, 0)} teams with at least ${number(proof.minimum_led_games, 0)} led games overall and ${number(proof.minimum_half_led_games, 0)} in each half. p is how surprising the data would be if there were no relationship.`
-    : "There are not enough teams with led games in both halves to test carryover.";
-  elements.proofRateAnswer.textContent = rateText;
-  elements.proofRateStats.textContent = proofMetrics(proof.rate, teamCount);
-  elements.proofLossAnswer.textContent = proofStatement(
-    proof.led_loss,
-    "The share of led games lost carried over.",
-    "We could not show that the share of led games lost carries over.",
-  );
-  elements.proofLossStats.textContent = proofMetrics(proof.led_loss, teamCount);
+    ? `${number(teamCount, 0)} teams qualify in the date split. ${teamRule} The dots show the date split; the histograms show random splits.`
+    : `There are not enough teams with led games in both halves. ${teamRule}`;
+  elements.proofRateAnswer.textContent = proofSplitSentence(sensitivity.rate, splitCount);
+  elements.proofRateStats.textContent = proofSplitRange(sensitivity.rate);
+  const power = proof.slip_rate_power || {};
+  elements.proofRatePower.textContent = power.available
+    ? `Teams differ by only about ${Math.round(Number(power.coefficient_variation) * 100)}% once luck is removed, and a typical team has about ${Math.round(Number(power.typical_slips_per_half))} slips in each half. Even a real difference that size would show a link of only about ${Number(power.average_correlation).toFixed(1)}.`
+    : "Not enough eligible teams to estimate how much slip rates differ beyond luck.";
+  elements.proofLossAnswer.textContent = `Not from this data. ${proofSplitSentence(sensitivity.led_loss, splitCount)}`;
+  elements.proofLossStats.textContent = proofSplitRange(sensitivity.led_loss);
   renderProofScatter(elements.proofRateChart, proof.rate, "Slip rate");
   renderProofScatter(elements.proofLossChart, proof.led_loss, "Share of led games lost");
+  renderProofHistogram(elements.proofRateHistogram, sensitivity.rate, "Slip rate");
+  renderProofHistogram(elements.proofLossHistogram, sensitivity.led_loss, "Led-game loss share");
 
   elements.proofKinds.replaceChildren();
   for (const item of proof.kinds || []) {
@@ -463,12 +526,9 @@ function renderProof() {
     elements.proofPractical.textContent = `${describe("Highest earlier slip-rate third", practical.high)} ${describe("Lowest earlier slip-rate third", practical.low)}`;
   }
 
-  elements.proofFairness.textContent = fairnessDecision === "Not shown"
-    ? "We could not show it. The team-strength check was inconclusive."
-    : fairnessDecision === "We could not show it"
-      ? "We could not show that the association carried over after accounting for team strength."
-      : "Team strength does not explain most of the association.";
-  elements.proofFairnessStats.textContent = proofCompactMetrics(proof.fairness);
+  elements.proofFairness.textContent = `Not from this data. ${proofSplitSentence(sensitivity.fairness, splitCount)}`;
+  elements.proofFairnessStats.textContent = proofSplitRange(sensitivity.fairness);
+  renderProofHistogram(elements.proofFairnessHistogram, sensitivity.fairness, "Strength-adjusted led-game loss share");
 
   elements.proofBuckets.replaceChildren();
   for (const item of proof.slip_buckets || []) {

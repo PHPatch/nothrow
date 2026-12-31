@@ -28,6 +28,8 @@ def test_build_sample_index_and_replay_files(tmp_path):
     assert index["invented"] is True
     assert index["league"]["team"] == "league"
     assert index["proof"]["shuffles"] == 10_000
+    assert index["proof"]["random_splits"] == 1_000
+    assert index["proof"]["slip_rate_power"]["simulations"] == 2_000
     assert index["proof"]["caught_adjustment"]["resamples"] == 1_000
     assert len(index["proof"]["kinds"]) == 5
     assert [band["band"] for band in index["lessons"]["time_bands"]] == [
@@ -289,8 +291,10 @@ def test_practice_replay_links_print_button_and_shared_favicon_are_present():
     assert '$("#practice-print")' in app and "window.print()" in app
     assert "practiceLeagueSentence(recommendation.kind" in app
     assert "replayLink.href = addressFor(\"slips\"" in app
-    assert "We could not show that a team's slip rate carries over." in app
-    assert "Teams that lost more leads early also lost more later." in app
+    assert 'Can we tell which teams will let leads slip? Not from this data.' in app
+    assert "ways of splitting each team's matches" in app
+    assert "it is not a confidence interval" in app
+    assert 'id="proof-rate-histogram"' in html and 'id="proof-fairness-histogram"' in html
     assert "document.title = `${state.team.name} ${browserPageNames[state.page]} - Hold the Lead`" in app
     assert 'node("span", "opponent-watch-action", "Watch replay")' in app
     assert "data:image/svg+xml," in html

@@ -120,6 +120,9 @@ select { min-height: 46px; padding: 8px 36px 8px 12px; color: var(--ink); border
 .proof-point { fill: #286c57; stroke: #ffffff; stroke-width: 1.5; }
 .proof-point.picked { fill: #a76b00; stroke: #473000; stroke-width: 2; }
 .proof-point-ring { fill: none; stroke: #a76b00; stroke-width: 2; }
+.proof-histogram { display: block; width: min(100%, 340px); height: auto; margin-top: 8px; }
+.proof-histogram-bar { fill: #7caa98; }
+.proof-zero-line { fill: none; stroke: #a04937; stroke-width: 2; stroke-dasharray: 4 3; }
 .proof-section { margin-top: 30px; }
 .proof-list { display: grid; gap: 8px; padding-left: 24px; }
 .proof-buckets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

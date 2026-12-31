@@ -6,6 +6,10 @@ Hold the Lead is a browser-based film-review tool for League of Legends teams th
 
 The gap between catches before an objective and catches elsewhere is partly about when they happened, but the adjusted association is still shown on the Lessons page. Counts and effect estimates: see the Lessons page.
 
+## An idea we dropped
+
+We planned to predict which opponents would throw away leads, tested the idea against match data, and took it out because the results moved too much with the split to support a useful prediction.
+
 ## Run the invented sample
 
 Run these three commands from the project directory:
