@@ -1,23 +1,28 @@
 import {
   addressFor,
-  defaultTeam,
+  describeMapPlayers,
   filterSlips,
   formatTime,
+  isLatestRequest,
+  isReplayShortcutTarget,
   ledGameBuckets,
+  linePath,
   opponentSentence,
-  parseAddress,
   periodRate,
   practiceRecommendation,
+  replayCaption,
+  resolveAddress,
+  slipKindLabel,
   summarySentence,
 } from "./core.js";
 
 const $ = (selector) => document.querySelector(selector);
 const elements = {
-  sampleNotice: $("#sample-notice"), error: $("#load-error"), picker: $("#team-picker"),
+  main: $("main"), loading: $("#loading-status"), sampleNotice: $("#sample-notice"), error: $("#load-error"), picker: $("#team-picker"),
   pageTitle: $("#page-title"), slipsNav: $("#slips-nav"), practiceNav: $("#practice-nav"), opponentNav: $("#opponent-nav"),
   proofNav: $("#proof-nav"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"),
   summary: $("#team-summary"), rates: $("#rate-comparison"), buckets: $("#led-game-buckets"),
-  replayContext: $("#replay-context"), map: $("#game-map"), players: $("#map-players"),
+  replayContext: $("#replay-context"), map: $("#game-map"), players: $("#map-players"), mapDescription: $("#map-player-summary"),
   replayEmpty: $("#replay-empty"), chartWrap: $("#lead-chart-wrap"), leadLine: $("#lead-line"),
   leadDot: $("#lead-dot"), leadValue: $("#lead-value"), caption: $("#replay-caption"),
   controls: $("#replay-controls"), play: $("#play-button"), slider: $("#replay-slider"),
@@ -38,7 +43,7 @@ const elements = {
 
 const state = {
   source: "data", index: null, team: null, detail: null, selectedSlip: null,
-  page: "slips", opponentId: null, frameIndex: 0, speed: 1, timer: null,
+  page: "slips", opponentId: null, frameIndex: 0, speed: 1, timer: null, detailRequest: 0,
 };
 
 function node(tag, className, text) {
@@ -62,6 +67,20 @@ async function getJson(path) {
   return response.json();
 }
 
+function setLoading(loading, message = "") {
+  elements.loading.hidden = !loading;
+  elements.loading.textContent = message;
+  elements.main.setAttribute("aria-busy", String(loading));
+  if (loading) document.querySelectorAll(".page-view").forEach((page) => { page.hidden = true; });
+}
+
+function showLoadError(error) {
+  setLoading(false);
+  elements.error.hidden = false;
+  elements.error.textContent = `Could not load team data. ${error.message}`;
+  elements.summary.textContent = "No team data is available.";
+}
+
 async function loadIndex() {
   try {
     state.index = await getJson("data/index.json");
@@ -78,6 +97,7 @@ async function loadIndex() {
     elements.picker.append(option);
   }
   if (!state.index.teams?.length) {
+    setLoading(false);
     elements.error.hidden = false;
     elements.error.textContent = "There are no teams with enough led games to show yet.";
     elements.picker.disabled = true;
@@ -87,26 +107,39 @@ async function loadIndex() {
   elements.picker.addEventListener("change", () => {
     state.opponentId = state.opponentId === elements.picker.value ? null : state.opponentId;
     const address = addressFor(state.page, elements.picker.value, state.opponentId);
-    window.location.hash = address;
-    if (window.location.hash === address) applyAddress();
+    if (window.location.hash === address) applyAddress().catch(showLoadError);
+    else window.location.hash = address;
   });
   elements.opponentPicker.addEventListener("change", () => {
     state.opponentId = elements.opponentPicker.value || null;
     const address = addressFor("opponent", state.team.team, state.opponentId);
-    window.location.hash = address;
-    if (window.location.hash === address) applyAddress();
+    if (window.location.hash === address) applyAddress().catch(showLoadError);
+    else window.location.hash = address;
   });
-  window.addEventListener("hashchange", () => applyAddress());
+  window.addEventListener("hashchange", () => applyAddress().catch(showLoadError));
   await applyAddress();
 }
 
 async function chooseTeam(teamId) {
   pause();
-  state.team = state.index.teams.find((team) => String(team.team) === String(teamId));
-  if (!state.team) return;
+  const team = state.index.teams.find((row) => String(row.team) === String(teamId));
+  if (!team) return;
+  state.team = team;
+  state.detail = null;
   elements.picker.value = state.team.team;
   const file = state.team.file || `team-${encodeURIComponent(state.team.team)}.json`;
-  state.detail = await getJson(`${state.source}/${file}`);
+  const request = ++state.detailRequest;
+  setLoading(true, `Loading ${state.team.name} data…`);
+  elements.error.hidden = true;
+  try {
+    const detail = await getJson(`${state.source}/${file}`);
+    if (!isLatestRequest(request, state.detailRequest) || String(state.team?.team) !== String(teamId)) return;
+    state.detail = detail;
+  } catch (error) {
+    if (!isLatestRequest(request, state.detailRequest)) return;
+    throw error;
+  }
+  setLoading(false);
   state.selectedSlip = null;
   state.frameIndex = 0;
   renderOverview();
@@ -116,16 +149,12 @@ async function chooseTeam(teamId) {
 
 async function applyAddress() {
   if (!state.index?.teams?.length) return;
-  const route = parseAddress(window.location.hash);
-  const team = state.index.teams.find((row) => String(row.team) === String(route.team))
-    || state.team
-    || defaultTeam(state.index.teams);
-  if (!route.team) window.history.replaceState(null, "", addressFor(route.page, team.team, route.opponent));
+  const route = resolveAddress(window.location.hash, state.index.teams, state.team?.team);
+  if (!route.team) return;
+  if (window.location.hash !== route.canonical) window.history.replaceState(null, "", route.canonical);
   state.page = route.page;
-  const otherTeams = state.index.teams.filter((row) => String(row.team) !== String(team.team));
-  const opponent = otherTeams.find((row) => String(row.team) === String(route.opponent)) || otherTeams[0] || null;
-  state.opponentId = opponent?.team ?? null;
-  if (!state.team || String(state.team.team) !== String(team.team)) await chooseTeam(team.team);
+  state.opponentId = route.opponent?.team ?? null;
+  if (!state.team || String(state.team.team) !== String(route.team.team) || !state.detail) await chooseTeam(route.team.team);
   else renderPages();
 }
 
@@ -166,7 +195,7 @@ function proofResultText(question, teamCount) {
 }
 
 function proofKindName(kind) {
-  return titleCase(kind);
+  return slipKindLabel(kind);
 }
 
 function renderProofScatter(container, question, title) {
@@ -308,11 +337,11 @@ function renderPractice() {
       elements.practiceKinds.append(node("li", "", "No slips were found for this team."));
     }
     for (const kind of recommendation.kinds) {
-      elements.practiceKinds.append(node("li", "", `${titleCase(kind.kind)} · ${kind.count} ${kind.count === 1 ? "slip" : "slips"} · ${gold(kind.gold)}`));
+      elements.practiceKinds.append(node("li", "", `${slipKindLabel(kind.kind)} · ${kind.count} ${kind.count === 1 ? "slip" : "slips"} · ${gold(kind.gold)}`));
     }
     return;
   }
-  elements.practiceKindSummary.textContent = `${titleCase(recommendation.kind)} cost ${gold(recommendation.gold)} across ${recommendation.count} ${recommendation.count === 1 ? "slip" : "slips"}.`;
+  elements.practiceKindSummary.textContent = `${slipKindLabel(recommendation.kind)} cost ${gold(recommendation.gold)} across ${recommendation.count} ${recommendation.count === 1 ? "slip" : "slips"}.`;
   for (const slip of recommendation.examples) {
     const example = node("li", "practice-example");
     const game = `Game ${slip.game ?? "?"}${slip.opponent ? ` vs ${slip.opponent}` : ""}`;
@@ -320,7 +349,7 @@ function renderPractice() {
     example.append(node("span", "", slip.text || detailsFor(slip)));
     elements.practiceExamples.append(example);
   }
-  elements.practiceDrill.replaceChildren(node("h2", "", `${titleCase(recommendation.kind)} drill`));
+  elements.practiceDrill.replaceChildren(node("h2", "", `${slipKindLabel(recommendation.kind)} drill`));
   for (const [label, text] of DRILLS[recommendation.kind] || []) {
     const line = node("p", "drill-line");
     line.append(node("strong", "", `${label}: `), document.createTextNode(text));
@@ -425,7 +454,7 @@ function detailsFor(slip) {
   const reasons = [];
   if (deaths) reasons.push(`${deaths} ${deaths === 1 ? "death" : "deaths"}`);
   if (taken.length) reasons.push(taken.join(", "));
-  return `${gold(slip.lead_before)} → ${gold(slip.lead_after)} · lost ${gold(slip.lost)} · ${titleCase(slip.kind)}${reasons.length ? ` · ${reasons.join(" · ")}` : ""}`;
+  return `${gold(slip.lead_before)} → ${gold(slip.lead_after)} · lost ${gold(slip.lost)} · ${slipKindLabel(slip.kind)}${reasons.length ? ` · ${reasons.join(" · ")}` : ""}`;
 }
 
 function renderSlipList(selectDefault = false) {
@@ -509,7 +538,9 @@ function svgElement(tag, attributes = {}) {
 function renderPlayers(frame, slip) {
   elements.players.replaceChildren();
   const studiedTeam = String(state.detail.team);
-  const players = gameContext(slip).players || {};
+  const context = gameContext(slip);
+  const players = context.players || {};
+  elements.mapDescription.textContent = describeMapPlayers(frame, players, context.teams || {}, studiedTeam);
   for (const [playerId, position] of Object.entries(frame.players || {})) {
     const player = players[playerId];
     if (!player) continue;
@@ -541,32 +572,19 @@ function renderPlayers(frame, slip) {
 }
 
 function eventCaption(frame, slip) {
-  const event = frame.events?.[0];
-  if (!event) {
+  if (!frame.events?.length) {
     const lead = leadAtFrame(frame, slip);
     return `${formatTime(frame.t)} · ${lead === null ? "Match replay" : `${number(lead, 0)} gold lead`}`;
   }
   const context = gameContext(slip);
-  const names = context.players || {};
-  const teams = context.teams || {};
-  const teamName = teams[String(event.team)]?.name || "A team";
-  const time = formatTime(event.t ?? frame.t);
-  if (event.kind === "kill") {
-    return `${time} ${names[event.killer]?.name || "A player"} takes down ${names[event.victim]?.name || "an opponent"}`;
-  }
-  if (["baron", "dragon", "elder", "atakhan", "herald"].includes(event.kind)) {
-    const object = { baron: "Baron", dragon: "Dragon", elder: "Elder dragon", atakhan: "Atakhan", herald: "Rift Herald" }[event.kind];
-    return `${time} ${teamName} takes ${object}`;
-  }
-  if (event.kind === "tower") return `${time} ${teamName} takes a tower`;
-  return `${time} ${teamName} makes a play`;
+  return replayCaption(frame.events, frame.t, context.players || {}, context.teams || {});
 }
 
 function renderGoldLine(slip, frames) {
   const values = frames.map((frame) => leadAtFrame(frame, slip));
   const known = values.filter((value) => value !== null);
   if (!known.length) {
-    elements.leadLine.setAttribute("points", "");
+    elements.leadLine.setAttribute("d", "");
     elements.leadDot.setAttribute("visibility", "hidden");
     elements.leadValue.textContent = "Not recorded";
     return;
@@ -576,7 +594,7 @@ function renderGoldLine(slip, frames) {
     if (value === null) return null;
     return { x: 20 + (frames.length < 2 ? 300 : index / (frames.length - 1) * 600), y: 46 - value / scale * 36, value };
   });
-  elements.leadLine.setAttribute("points", points.filter(Boolean).map(({ x, y }) => `${x},${y}`).join(" "));
+  elements.leadLine.setAttribute("d", linePath(points.map((point) => point ? [point.x, point.y] : null)));
   const current = points[Math.min(state.frameIndex, points.length - 1)];
   if (current) {
     elements.leadDot.setAttribute("cx", current.x);
@@ -681,7 +699,7 @@ function installControls() {
   elements.kindFilter.addEventListener("change", () => renderSlipList());
   elements.lostFilter.addEventListener("change", () => renderSlipList());
   document.addEventListener("keydown", (event) => {
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target?.isContentEditable) return;
+    if (!isReplayShortcutTarget(event.target)) return;
     const frames = frameList();
     if (!frames.length) return;
     if (event.code === "Space") {
@@ -699,8 +717,4 @@ function installControls() {
 }
 
 installControls();
-loadIndex().catch((error) => {
-  elements.error.hidden = false;
-  elements.error.textContent = `Could not load team data. ${error.message}`;
-  elements.summary.textContent = "No team data is available.";
-});
+loadIndex().catch(showLoadError);

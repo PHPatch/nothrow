@@ -34,6 +34,11 @@ def test_build_sample_index_and_replay_files(tmp_path):
     assert [team["rank"] for team in index["teams"]] == list(range(1, len(index["teams"]) + 1))
     assert [team["rate"] for team in index["teams"]] == sorted(team["rate"] for team in index["teams"])
 
+    northgate = next(team for team in index["teams"] if team["name"] == "Northgate")
+    assert (northgate["games_led"], northgate["slips"], northgate["rate"]) == (10, 8, 1.0)
+    northgate_data = json.loads((output / northgate["file"]).read_text(encoding="utf-8"))
+    assert len(northgate_data["slips"]) == 8
+
     for team in index["teams"]:
         assert team["last_game"] == max(
             game["date"] for game in games if team["team"] in game["teams"]
@@ -120,3 +125,27 @@ def test_core_javascript_node_tests():
         cwd=ROOT,
         check=True,
     )
+
+
+def test_web_shell_has_loading_error_and_accessible_replay_states():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+
+    assert 'id="loading-status"' in html and 'role="status"' in html
+    assert 'id="load-error"' in html and 'role="alert"' in html
+    assert 'aria-busy="true"' in html and 'setAttribute("aria-busy", String(loading))' in app
+    assert 'querySelectorAll(".page-view").forEach((page) => { page.hidden = true; })' in app
+    assert 'aria-describedby="map-player-summary"' in html and 'id="map-player-summary"' in html
+    assert "describeMapPlayers(frame" in app
+    assert "loadIndex().catch(showLoadError)" in app
+
+
+def test_target_mobile_breakpoints_stack_overview_and_navigation():
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+
+    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);" in css
+    tablet = css.split("@media (max-width: 900px) {", 1)[1].split("\n}", 1)[0]
+    mobile = css.split("@media (max-width: 560px) {", 1)[1].split("\n}", 1)[0]
+    assert ".overview-grid { grid-template-columns: minmax(0, 1fr); }" in tablet
+    assert ".site-header { min-height: 64px; flex-wrap: wrap;" in mobile
+    assert ".site-header nav { flex: 1 0 100%; justify-content: space-between;" in mobile

@@ -3,13 +3,20 @@ import test from "node:test";
 import {
   addressFor,
   defaultTeam,
+  describeMapPlayers,
   filterSlips,
   formatTime,
+  isLatestRequest,
+  isReplayShortcutTarget,
   ledGameBuckets,
+  linePath,
   opponentSentence,
   parseAddress,
   periodRate,
   practiceRecommendation,
+  replayCaption,
+  resolveAddress,
+  slipKindLabel,
   slipPeriodIndex,
   summarySentence,
 } from "../web/core.js";
@@ -150,4 +157,63 @@ test("addresses preserve page, team, opponent, and encoded ids", () => {
 test("default team prefers Cloud9 Kia when present", () => {
   assert.equal(defaultTeam([{ team: "first", name: "First" }, { team: "c9", name: "Cloud9 Kia" }]).team, "c9");
   assert.equal(defaultTeam([{ team: "first", name: "First" }]).team, "first");
+});
+
+test("unknown route teams and opponents resolve to available ids and a canonical address", () => {
+  const teams = [{ team: "blue", name: "Blue" }, { team: "red", name: "Red" }];
+
+  assert.deepEqual(resolveAddress("#opponent/missing/also-missing", teams), {
+    page: "opponent",
+    team: teams[0],
+    opponent: teams[1],
+    canonical: "#opponent/blue/red",
+  });
+});
+
+test("replay shortcuts leave native interactive controls to the browser", () => {
+  assert.equal(isReplayShortcutTarget({ tagName: "BUTTON", closest: () => null }), false);
+  assert.equal(isReplayShortcutTarget({ tagName: "SPAN", closest: () => ({ tagName: "BUTTON" }) }), false);
+  assert.equal(isReplayShortcutTarget({ tagName: "DIV", closest: () => null }), true);
+  assert.equal(isReplayShortcutTarget({ tagName: "DIV", isContentEditable: true, closest: () => null }), false);
+});
+
+test("only the latest team detail request may update the page", () => {
+  assert.equal(isLatestRequest(3, 4), false);
+  assert.equal(isLatestRequest(4, 4), true);
+});
+
+test("replay captions keep every event recorded in the same frame", () => {
+  assert.equal(replayCaption([
+    { t: 840, kind: "kill", killer: "b1", victim: "r1" },
+    { t: 840, kind: "baron", team: "red" },
+  ], 840, {
+    b1: { name: "Blue One" },
+    r1: { name: "Red One" },
+  }, {
+    red: { name: "Red Team" },
+  }), "14:00 Blue One takes down Red One · 14:00 Red Team takes Baron");
+});
+
+test("gold chart paths break instead of connecting across unrecorded values", () => {
+  assert.equal(linePath([[0, 1], [1, 2], null, [3, 4], null, [5, 6]]), "M 0,1 L 1,2 M 3,4 M 5,6");
+});
+
+test("map player descriptions expose names, teams, and alive state as text", () => {
+  assert.equal(describeMapPlayers({ players: {
+    b1: { alive: true },
+    r1: { alive: false },
+  } }, {
+    b1: { name: "Blue One", team: "blue" },
+    r1: { name: "Red One", team: "red" },
+  }, {
+    blue: { name: "Blue Team" },
+    red: { name: "Red Team" },
+  }, "blue"), "Blue One, Blue Team, team being studied, alive. Red One, Red Team, dead.");
+});
+
+test("slip kinds use coach-facing labels instead of internal category names", () => {
+  assert.equal(slipKindLabel("caught-objective"), "Caught before an objective");
+  assert.equal(slipKindLabel("caught"), "Caught out");
+  assert.equal(slipKindLabel("objective"), "Objective loss");
+  assert.equal(slipKindLabel("map"), "Map pressure");
 });

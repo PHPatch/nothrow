@@ -139,7 +139,7 @@ def _sample_state(game, second, gold_previous, gold_rows, position_previous, pos
             alive = bool(player.get("alive", True))
             value = (x, y, alive)
             previous = position_previous.get(player_id)
-            if previous is not None and previous != value:
+            if previous is None or previous != value:
                 position_rows.append([second, player_id, x, y, alive])
             position_previous[player_id] = value
 

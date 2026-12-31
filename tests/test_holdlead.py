@@ -90,10 +90,29 @@ def test_read_series_merges_partial_states_and_keeps_games_separate(tmp_path):
     assert first_game["players"]["b1"] == {"name": "Blue One", "team": "blue-id", "champion": "Aatrox"}
     assert first_game["gold"] == [[900, 6100, 4500]]
     assert [row for row in first_game["pos"] if row[1] == "b1"] == [
+        [900, "b1", 1000, 1000, True],
         [900, "b1", 1100, 1000, True],
     ]
     assert games[1]["winner"] == "red-id"
     assert games[1]["length"] == 1000
+
+
+def test_read_series_records_each_players_first_known_position(tmp_path):
+    path = tmp_path / "first-position.jsonl"
+    write_feed(
+        path,
+        [
+            envelope("series-position", "series-started-game", state("game-1", 900, two_teams())),
+            envelope("series-position", "team-won-game", actor={"id": "blue-id"}, target={"id": "game-1"}),
+        ],
+    )
+
+    game = read_series(path)[0]
+
+    assert game["pos"] == [
+        [900, "b1", 1000, 1000, True],
+        [900, "r1", 14000, 14000, True],
+    ]
 
 
 def test_pause_keeps_game_clock_stopped_for_events_without_a_clock(tmp_path):
