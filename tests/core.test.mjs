@@ -703,6 +703,7 @@ test("eslint no-undef and no-unused-vars check every web JavaScript file", {
     "--env", "browser,es2022",
     "--parser-options", '{"ecmaVersion":"latest","sourceType":"module"}',
     "--rule", "no-undef:error",
+    "--rule", "no-use-before-define:[2,{functions:false,classes:false,variables:false}]",
     "--rule", "no-unused-vars:error",
     ...files,
   ], { cwd: root, encoding: "utf8" });

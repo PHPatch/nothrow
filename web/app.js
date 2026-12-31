@@ -1099,14 +1099,14 @@ function renderPlayers(frame, slip) {
     const point = points[index];
     const group = svgElement("g", { "aria-label": `${player.name || player.champion || "Player"}${position.alive === false ? ", dead" : ""}` });
     const studied = perspective.roleFor(String(player.team)) === "picked";
-    const perspective = studied ? "studied" : "opponent";
+    const markRole = studied ? "studied" : "opponent";
     if (position.alive === false) {
       group.append(
-        svgElement("line", { x1: point.x - 8, y1: point.y - 8, x2: point.x + 8, y2: point.y + 8, class: `player-dead player-${perspective}` }),
-        svgElement("line", { x1: point.x + 8, y1: point.y - 8, x2: point.x - 8, y2: point.y + 8, class: `player-dead player-${perspective}` }),
+        svgElement("line", { x1: point.x - 8, y1: point.y - 8, x2: point.x + 8, y2: point.y + 8, class: `player-dead player-${markRole}` }),
+        svgElement("line", { x1: point.x + 8, y1: point.y - 8, x2: point.x - 8, y2: point.y + 8, class: `player-dead player-${markRole}` }),
       );
     } else {
-      const classes = `player-shape player-${perspective}`;
+      const classes = `player-shape player-${markRole}`;
       const shape = studied
         ? svgElement("circle", { cx: point.x, cy: point.y, r: 22, class: classes })
         : svgElement("polygon", { points: `${point.x},${point.y - 26} ${point.x + 26},${point.y} ${point.x},${point.y + 26} ${point.x - 26},${point.y}`, class: classes });
