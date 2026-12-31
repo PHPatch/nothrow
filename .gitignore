@@ -1,0 +1,6 @@
+cache/
+web/data/
+*.zst
+*.jsonl
+.venv/
+__pycache__/

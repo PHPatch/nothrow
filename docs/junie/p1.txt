@@ -1,0 +1,13 @@
+New project. Read PLAN.md first; it has the product idea, the exact words we use and the feed format. You are writing the whole app, step by step. This is step 1: read match feeds into small game records.
+
+Python 3.13, standard library plus `zstandard` and `pytest`. Package name `holdlead`.
+
+1. `holdlead/feed.py`: `read_series(path)` streams one .jsonl.zst or .jsonl file and returns a list of game records. A record is a dict: series_id, game_id, number, date, teams {team_id: {name, side}}, players {player_id: {name, team, champion}}, winner, length (seconds), gold (list of [second, blue gold, red gold], at most one row per second, only when something changed), events (list of {t, kind, team, ...}) and pos (list of [second, player_id, x, y, alive], a row only when a player moved or died).
+   Event kinds: "kill" (team = killer's team, killer, victim, at = victim's position), "tower" (team = side that took it, tower = target id), "baron", "dragon", "elder", "atakhan", "herald" (team that took it, by = player name).
+   Merge partial states: keep the last known value. The clock can appear on any event; events with no clock use the last one. Keep each game separate by its id. Drop games with no winner, games shorter than 15 minutes, and whole series whose last validity event says invalid.
+2. `holdlead/sample.py`: `write_sample(folder)` writes 24 invented series in exactly the feed format, seeded so the output never changes. Six invented teams with plain invented names (no real teams, players or brands), five invented players each, common champion names. Each game runs 25 to 38 minutes with believable gold growth, movement, deaths with respawns, towers, dragons and Baron. One team, "Northgate", must let leads slip far more often than the rest; one, "Harbor Five", almost never. Include one invalid series and one game with a pause where the clock stops.
+3. `holdlead/ingest.py`: `python -m holdlead.ingest --data ../stl-hackathon-2026-grid-starter` reads every League series with a process pool and writes one record per line to `cache/games.jsonl`. `--sample` does the same from the invented series in a temporary folder and writes `cache/sample-games.jsonl`. Print a short summary with counts of what was dropped and why.
+4. Tests for all of it: partial states, two games in one file, the pause, invalid series, tower side, dragon double events counted once, and that the same sample is written twice.
+5. `.gitignore`: cache/, web/data/, *.zst, *.jsonl, .venv/, __pycache__/. `requirements.txt`. An MIT `LICENSE` for "PHPatch, 2026".
+
+Small, readable functions. Comments only where the reason isn't obvious. Run `/tmp/v/bin/python -m pytest -q` until it passes. Don't commit; I review and commit.
