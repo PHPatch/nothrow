@@ -443,3 +443,6 @@ button:hover { border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+@media (max-width: 700px) {
+  .built-history tbody th:first-child { display: block; width: auto; max-width: none; }
+}
