@@ -25,6 +25,8 @@ import {
   ledGameBuckets,
   lessonKindsByLossShare,
   linePath,
+  practiceSlipReplayNote,
+  practiceSlipReplays,
   printWithFallback,
   replayMarkers,
   replayMarkerLayout,
@@ -34,6 +36,7 @@ import {
   parseAddress,
   periodRate,
   proofHeadlineLines,
+  proofCaseCoverage,
   proofLedLossAnswer,
   practiceLeagueSentence,
   practiceRecommendation,
@@ -98,8 +101,36 @@ test("Proof starts with the three checked, plain-language findings", () => {
   assert.deepEqual(proofHeadlineLines(), [
     "Held up: after a second death they took Baron in 82 of 209 cases, against 33 of 326 without one. At the same time and lead that is 3.5 times as often, and it held in both seasons.",
     "Held up in part: lost leads carried over between halves, but most of that link is team strength.",
-    "Did not hold up: how often teams let leads slip, and the kinds of slip.",
+    "Not shown: how often teams let leads slip, and the kinds of slip.",
   ]);
+});
+
+test("Proof case coverage is calculated from all cases and the teams listed", () => {
+  assert.equal(proofCaseCoverage({
+    lessons: { episodes: { summary: { episodes: 535 } } },
+    teams: [
+      { episode_summary: { episodes: 100 } },
+      { episode_summary: { episodes: 428 } },
+    ],
+  }), "535 cases in all; 528 belong to the 2 teams listed here, 7 to teams that led in fewer than 10 matches, which are not listed.");
+});
+
+test("Film session only shows the named kind's biggest slips that have a replay", () => {
+  const slips = [
+    { kind: "objective", lost: 9000, game_id: "objective-big", frames: [{ t: 1 }] },
+    { kind: "fight", lost: 4000, game_id: "fight-top", frames: [{ t: 2 }] },
+    { kind: "fight", lost: 3000, game_id: "fight-no-frame" },
+    { kind: "caught", lost: 8000, game_id: "caught-big", frames: [{ t: 3 }] },
+    { kind: "fight", lost: 2000, game_id: "fight-next", frames: [{ t: 4 }] },
+    { kind: "fight", lost: 1000, game_id: "fight-last", frames: [{ t: 5 }] },
+  ];
+
+  assert.deepEqual(practiceSlipReplays(slips, "fight").map((slip) => slip.game_id), [
+    "fight-top", "fight-next", "fight-last",
+  ]);
+  assert.deepEqual(practiceSlipReplays(slips, "missing"), []);
+  assert.equal(practiceSlipReplayNote(1), "1 of these has a replay in this demo.");
+  assert.equal(practiceSlipReplayNote(0), "No replay of this kind in this demo");
 });
 
 test("built history reports the outside Proof finding and readable phone stages", () => {
@@ -488,7 +519,7 @@ test("slip period boundaries put exactly 20:00 in the 20-25 minute period", () =
 test("opponent sentence reports led-game outcomes without a forecast", () => {
   const league = { led_lost: 330, games_led: 1920 };
   const sentence = opponentSentence({ name: "Gen.G Esports", led_lost: 5, games_led: 88 }, league);
-  assert.equal(sentence, "Gen.G Esports led 88 games and lost 5. League: 330 of 1,920. How often a team slips did not carry over to later matches.");
+  assert.equal(sentence, "Gen.G Esports led 88 games and lost 5. League: 330 of 1,920. We could not show that how often a team slips carries over to later matches.");
 });
 
 test("opponent film is ordered newest first", () => {

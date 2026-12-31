@@ -67,6 +67,8 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
     assert index["proof"]["random_splits"] == PROOF_RESAMPLES
     assert index["proof"]["slip_rate_power"]["simulations"] == PROOF_RESAMPLES
     assert index["lessons"]["episodes"]["summary"]["episodes"] > 0
+    assert index["minimum_games_led"] == 5
+    assert sum(team["episode_summary"]["episodes"] for team in index["teams"]) <= index["lessons"]["episodes"]["summary"]["episodes"]
     assert index["lessons"]["episodes"]["adjusted"]["resamples"] == PROOF_RESAMPLES
     assert (output / "index.json").stat().st_size < 200_000
     assert len(index["lessons"]["episodes"]["comparison_marginals"]) == 6
@@ -154,6 +156,22 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
     assert index["seasons"] == sorted({int(game["date"][:4]) for game in games})
 
 
+def test_slip_replay_selection_favors_the_most_common_kind_before_largest_losses():
+    slips = [
+        {"kind": "objective", "lost": 9000, "game_id": "objective-one", "start": 1},
+        {"kind": "objective", "lost": 8000, "game_id": "objective-two", "start": 2},
+        {"kind": "fight", "lost": 4000, "game_id": "fight-one", "start": 3},
+        {"kind": "fight", "lost": 3000, "game_id": "fight-two", "start": 4},
+        {"kind": "fight", "lost": 2000, "game_id": "fight-three", "start": 5},
+        {"kind": "fight", "lost": 1000, "game_id": "fight-four", "start": 6},
+    ]
+
+    selected = build_module._prioritize_slip_replays(slips, 3)
+
+    assert [slip["kind"] for slip in selected] == ["fight", "fight", "fight"]
+    assert [slip["game_id"] for slip in selected] == ["fight-one", "fight-two", "fight-three"]
+
+
 def test_sample_publishes_all_page_data_and_has_no_empty_case_tables(tmp_path):
     games = _sample_games(tmp_path)
     output = tmp_path / "web" / "sample"
@@ -183,7 +201,8 @@ def test_sample_publishes_all_page_data_and_has_no_empty_case_tables(tmp_path):
     assert any(other["team"] != team["team"] for other in index["teams"])
 
     page_copy = "\n".join((ROOT / "web" / name).read_text(encoding="utf-8") for name in ("app.js", "core.js"))
-    assert not re.search(r"\b(?:could not|unavailable|not available)\b", page_copy, re.IGNORECASE)
+    assert "We could not show that how often a team slips carries over to later matches." in page_copy
+    assert "The same drill for every team: we could not show that a team's kinds of slip carry over to later matches." in page_copy
     assert (output / "index.json").stat().st_size < 260_000
 
 
@@ -399,9 +418,10 @@ def test_slips_page_and_proof_copy_keep_scope_and_counts_clear():
     assert '`${teamName}: they took Baron after ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths. Watch`' in core
     assert "proofHeadlineLines().join(\"\\n\")" in app
     assert "Held up: after a second death they took Baron in 82 of 209 cases" in core
-    assert "Did not carry over" in app
-    assert "Did not hold up: how often teams let leads slip" in core
-    assert not re.search(r"\b(?:could not|unavailable|not available)\b", app + core, re.IGNORECASE)
+    assert 'decision === "Yes" ? "Held up" : decision === "Not shown" ? "Not shown" : decision' in app
+    assert "Not shown: how often teams let leads slip" in core
+    assert "We could not show that how often a team slips carries over to later matches." in core
+    assert "The picture shows the simplest case. In ${number(item.opponent_lost_too, 0)} of the ${number(episodes, 0)} the opponent had lost someone too." in app
     assert "Groups are fixed 20 seconds after the first death; Barons counted in the 60 seconds after that." in app
     assert 'content: "×"' in css and "transform: rotate(-45deg)" in css
     assert ".slip-kind-strip { display: flex; flex-wrap: wrap;" in css
@@ -429,8 +449,14 @@ def test_film_and_replay_pages_keep_the_requested_counts_loading_and_labels():
     fetch = app.index("const detail = await getJson(`${state.source}/${file}`)", loading)
     assert loading < fetch
     assert "What happened most in your slips: ${mostCommonLabel}, ${number(mostCommonCount, 0)} of ${number(state.team.slips, 0)}." in app
-    assert ".filter((date) => !shownDates.has(date))" in app
+    assert "practiceSlipReplays(state.detail.slips || [], mostCommonKind)" in app
+    assert "practiceSlipReplayNote(replaySlips.length)" in app
+    assert "The same drill for every team: we could not show that a team's kinds of slip carry over to later matches." in app
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert html.index('id="practice-slips"') < html.index('id="practice-baron-title"') < html.index('id="practice-drill"')
     assert ".practice-example-link { display: grid; gap: 4px; padding: 10px 12px;" in css
+    assert "#practice-slips .practice-example-link" in css and "@page { size: Letter;" in css
+    assert "lesson-episode-note" not in html
     assert ".practice-episode-counts.team-outcome" in css and ".practice-episode-counts.all-teams-outcome" in css
     assert "player-list-yours" in app and "player-list-theirs" in app
     assert ".player-list-initials.player-list-yours { color: #286c57; }" in css

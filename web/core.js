@@ -53,8 +53,17 @@ export function proofHeadlineLines() {
   return [
     "Held up: after a second death they took Baron in 82 of 209 cases, against 33 of 326 without one. At the same time and lead that is 3.5 times as often, and it held in both seasons.",
     "Held up in part: lost leads carried over between halves, but most of that link is team strength.",
-    "Did not hold up: how often teams let leads slip, and the kinds of slip.",
+    "Not shown: how often teams let leads slip, and the kinds of slip.",
   ];
+}
+
+export function proofCaseCoverage(index = {}) {
+  const totalCases = Number(index.lessons?.episodes?.summary?.episodes) || 0;
+  const teams = index.teams || [];
+  const listedCases = teams.reduce((total, team) => total + (Number(team.episode_summary?.episodes) || 0), 0);
+  const unlistedCases = Math.max(0, totalCases - listedCases);
+  const minimumGames = Number(index.minimum_games_led) || 10;
+  return `${formatNumber(totalCases)} cases in all; ${formatNumber(listedCases)} belong to the ${formatNumber(teams.length)} teams listed here, ${formatNumber(unlistedCases)} to teams that led in fewer than ${formatNumber(minimumGames)} matches, which are not listed.`;
 }
 
 export function episodeDetails(episode) {
@@ -310,6 +319,20 @@ export function practiceLeagueSentence(kind, outcomes = {}) {
   return `League-wide, teams went on to lose ${share}% of games with ${phrases[kind] || "this kind of slip"}.`;
 }
 
+export function practiceSlipReplays(slips, namedKind, limit = 3) {
+  const maximum = Math.max(0, Math.floor(Number(limit) || 0));
+  return [...(slips || [])]
+    .filter((slip) => slip.kind === namedKind && slip.frames?.length)
+    .sort((left, right) => (Number(right.lost) || 0) - (Number(left.lost) || 0))
+    .slice(0, maximum);
+}
+
+export function practiceSlipReplayNote(replayCount) {
+  const count = Math.max(0, Math.floor(Number(replayCount) || 0));
+  if (!count) return "No replay of this kind in this demo";
+  return `${formatNumber(count)} of these ${count === 1 ? "has" : "have"} a replay in this demo.`;
+}
+
 export function recentOpponent(opponents, recentMatches) {
   const available = opponents || [];
   const matches = [...(recentMatches || [])].sort((left, right) =>
@@ -437,7 +460,7 @@ export function opponentSentence(opponent, league) {
   const opponentLed = Number(opponent?.games_led) || 0;
   const leagueLost = Number(league?.led_lost) || 0;
   const leagueLed = Number(league?.games_led) || 0;
-  return `${name} led ${formatNumber(opponentLed)} ${opponentLed === 1 ? "game" : "games"} and lost ${formatNumber(opponentLost)}. League: ${formatNumber(leagueLost)} of ${formatNumber(leagueLed)}. How often a team slips did not carry over to later matches.`;
+  return `${name} led ${formatNumber(opponentLed)} ${opponentLed === 1 ? "game" : "games"} and lost ${formatNumber(opponentLost)}. League: ${formatNumber(leagueLost)} of ${formatNumber(leagueLed)}. We could not show that how often a team slips carries over to later matches.`;
 }
 
 export function addressFor(page, teamId, opponentId = null, slip = null) {

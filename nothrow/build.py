@@ -430,6 +430,50 @@ def _encode(data):
     return (json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n").encode("utf-8")
 
 
+def _prioritize_slip_replays(slips, limit):
+    if limit <= 0 or not slips:
+        return []
+    candidates = sorted(
+        slips,
+        key=lambda slip: (-slip["lost"], slip.get("date") or "", slip.get("game") or 0, slip["start"]),
+    )
+    counts = {}
+    for slip in candidates:
+        counts[slip["kind"]] = counts.get(slip["kind"], 0) + 1
+    kind_order = {kind: index for index, kind in enumerate(SLIP_KINDS)}
+    common_kind = min(counts, key=lambda kind: (-counts[kind], kind_order.get(kind, len(kind_order))))
+
+    selected = []
+    selected_ids = set()
+    seen_games = set()
+    common_selected = 0
+    for slip in candidates:
+        if slip["kind"] != common_kind or slip.get("game_id") in seen_games:
+            continue
+        selected.append(slip)
+        selected_ids.add(id(slip))
+        seen_games.add(slip.get("game_id"))
+        common_selected += 1
+        if len(selected) >= limit or common_selected == 3:
+            break
+    for slip in candidates:
+        if len(selected) >= limit:
+            break
+        if id(slip) in selected_ids or slip.get("game_id") in seen_games:
+            continue
+        selected.append(slip)
+        selected_ids.add(id(slip))
+        seen_games.add(slip.get("game_id"))
+    for slip in candidates:
+        if len(selected) >= limit:
+            break
+        if id(slip) in selected_ids:
+            continue
+        selected.append(slip)
+        selected_ids.add(id(slip))
+    return selected
+
+
 def _project_stats():
     docs_directory = ROOT / "docs" / "junie"
     tests_directory = ROOT / "tests"
@@ -480,46 +524,10 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
         slips.sort(key=lambda slip: (slip.get("date") or "", slip.get("game") or 0, slip["start"]), reverse=True)
         film = _baron_film(games, baron_moments, team_id)
 
-        candidates = sorted(
-            slips,
-            key=lambda slip: (-slip["lost"], slip.get("date") or "", slip.get("game") or 0, slip["start"]),
-        )
-        distinct = []
-        seen_games = set()
-        if replays:
-            selected = set()
-            for kind in SLIP_KINDS:
-                candidate = next((
-                    slip for slip in candidates
-                    if slip["kind"] == kind and id(slip) not in selected and slip.get("game_id") not in seen_games
-                ), None)
-                if candidate is None:
-                    candidate = next((slip for slip in candidates if slip["kind"] == kind and id(slip) not in selected), None)
-                if candidate is None:
-                    continue
-                selected.add(id(candidate))
-                seen_games.add(candidate.get("game_id"))
-                distinct.append((candidate, candidate["_game"]))
-                if len(distinct) >= replays:
-                    break
-            for slip in candidates:
-                if len(distinct) >= replays:
-                    break
-                if id(slip) in selected:
-                    continue
-                game_id = slip.get("game_id")
-                if game_id in seen_games:
-                    continue
-                seen_games.add(game_id)
-                selected.add(id(slip))
-                distinct.append((slip, slip["_game"]))
-            for slip in candidates:
-                if len(distinct) >= replays:
-                    break
-                if id(slip) in selected:
-                    continue
-                selected.add(id(slip))
-                distinct.append((slip, slip["_game"]))
+        distinct = [
+            (slip, slip["_game"])
+            for slip in _prioritize_slip_replays(slips, replays)
+        ]
 
         for slip in slips:
             slip.pop("_game", None)
@@ -612,6 +620,7 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
         "by_season": baron_analysis["by_season"],
     }
     index = {
+        "minimum_games_led": minimum_games_led,
         "seasons": sorted({season for game in games if (season := _game_season(game)) is not None}),
         "leagues": _league_codes(games),
         "league": {
@@ -645,7 +654,7 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Build the static NoThrow web data.")
     parser.add_argument("--sample", action="store_true", help="build NoThrow invented sample data under web/sample")
-    parser.add_argument("--replays", type=int, help="up to this many replays per team, prioritizing each slip kind (default: 10)")
+    parser.add_argument("--replays", type=int, help="up to this many replays per team, prioritizing the most common slip kind (default: 10)")
     parser.add_argument("--input", type=Path, help="normalized games JSONL (defaults to cache/games.jsonl)")
     parser.add_argument("--output", type=Path, help="output directory (defaults to web/data or web/sample)")
     args = parser.parse_args(argv)

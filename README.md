@@ -14,15 +14,15 @@ The earlier head-count check found opponent Baron takes in 333 of 6,036 all-aliv
 2. On Slips, choose **One down, Baron up**. Watch from 15 seconds before the first death and use the labelled ticks to review the next 20 seconds.
 3. In Film session, compare the team's groups with all teams, then try the drill: hold for 20 seconds, trade one back or leave. This is review, not a forecast.
 
-## What did not hold up
+## What could not be shown
 
-How often teams let leads slip, and the kinds of slip, did not carry over between match halves. Lost leads carried over in part, but most of that link is team strength. The app shows observed matches, not causes or predictions.
+We could not show that how often a team slips carries over to later matches. Lost leads carried over in part, but most of that link is team strength. The app shows observed matches, not causes or predictions.
 
 ## How JetBrains Junie built it
 
-JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. Every step was checked outside Junie on the real matches, and the faults went back as the next task.
+JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 onward, outside reviewers checked the work against real matches, and the faults went back as the next task.
 
-See [How it was built](web/index.html#built) for the stages and the number of written steps and test cases counted from the repository at build time. This sample build lists 26 written steps and 140 automated test cases. The prompts and review notes are in [the Junie project history](docs/junie/README.md).
+See [How it was built](web/index.html#built) for the stages and the number of written steps and test cases counted from the repository at build time. This sample build lists 27 written steps and 145 automated test cases. The prompts and review notes are in [the Junie project history](docs/junie/README.md).
 
 ## Run the invented sample
 

@@ -21,6 +21,9 @@ import {
   opponentSentence,
   printWithFallback,
   prioritizedEpisodeReplays,
+  practiceSlipReplayNote,
+  practiceSlipReplays,
+  proofCaseCoverage,
   proofHeadlineLines,
   proofLedLossAnswer,
   recentFirstSlips,
@@ -44,7 +47,7 @@ const elements = {
   proofNav: $("#proof-nav"), builtNav: $("#built-nav"), lessonsPage: $("#lessons-page"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"), builtPage: $("#built-page"), builtStats: $("#built-project-stats"),
   lessonsHeadline: $("#lessons-headline"), lessonBaronPicture: $("#lesson-baron-picture"),
   lessonEpisodePicture: $("#lesson-episode-picture"), lessonScope: $("#lesson-scope"),
-  lessonEpisodeSummary: $("#lesson-episode-summary"), lessonEpisodeNote: $("#lesson-episode-note"),
+  lessonEpisodeSummary: $("#lesson-episode-summary"),
   lessonHeadcountScope: $("#lesson-headcount-scope"), lessonFilmAction: $("#lesson-film-action"),
   lessonTimeSentence: $("#lesson-time-sentence"), lessonTimeTable: $("#lesson-episode-table"),
   lessonSlipSentence: $("#lesson-slip-sentence"), lessonSlipTable: $("#lesson-slip-table"),
@@ -447,8 +450,11 @@ function renderEpisodePicture(groups) {
       }
       marks.append(row);
     }
+    card.append(marks);
+    if (panel.key === "second") {
+      card.append(node("small", "episode-picture-note", `The picture shows the simplest case. In ${number(item.opponent_lost_too, 0)} of the ${number(episodes, 0)} the opponent had lost someone too.`));
+    }
     card.append(
-      marks,
       node("h2", "baron-headcount-title", panel.title),
       node("strong", "baron-headcount-number they-take", rateText(episodes ? takes / episodes : 0)),
       node("span", "baron-headcount-meaning", "They take Baron"),
@@ -470,7 +476,6 @@ function renderLessons() {
   elements.lessonsHeadline.textContent = "One down with Baron up? Don't lose another.";
   renderEpisodePicture(groups);
   elements.lessonScope.textContent = `Groups are fixed 20 seconds after the first death; Barons counted in the 60 seconds after that. ${number(summary.episodes, 0)} cases in ${number(summary.games, 0)} matches. These counts show a link, not proof of cause.${state.index.invented ? " NoThrow invented sample data." : ""}`;
-  const second = groups.second || {};
   const noSecond = [groups.alone || {}, groups.traded || {}];
   const noSecondEpisodes = noSecond.reduce((total, item) => total + (Number(item.episodes) || 0), 0);
   const noSecondTakes = noSecond.reduce((total, item) => total + (Number(item.opponent_takes) || 0), 0);
@@ -479,7 +484,6 @@ function renderLessons() {
     ? "range not estimated from these cases"
     : `likely range ${Number(adjusted.lower).toFixed(1)} to ${Number(adjusted.upper).toFixed(1)}`;
   elements.lessonEpisodeSummary.textContent = `Without a second death (the last two cards together) they took it in ${number(noSecondTakes, 0)} of ${number(noSecondEpisodes, 0)} cases, ${rateText(noSecondEpisodes ? noSecondTakes / noSecondEpisodes : 0)}. At the same time and lead, a second death goes with losing Baron ${adjusted.ratio === null || adjusted.ratio === undefined ? "at a rate not estimated from these cases" : `${Number(adjusted.ratio).toFixed(1)} times as often`} (${adjustedRange}).`;
-  elements.lessonEpisodeNote.textContent = `In ${number(second.opponent_lost_too, 0)} of the ${number(second.episodes, 0)} the opponent had lost someone too.`;
   renderBaronPicture(headcounts);
   elements.lessonHeadcountScope.textContent = "Barons counted in the 90 seconds after each recorded headcount while ahead by 2,000 or more; counts are not unique matches.";
   elements.lessonFilmAction.replaceChildren();
@@ -708,8 +712,8 @@ function renderProof() {
   });
   elements.proofAnswer.textContent = proofHeadlineLines().join("\n");
   elements.proofSampleNote.textContent = teamCount
-    ? `${number(teamCount, 0)} teams qualify in the date split. ${teamRule} The dots show the date split; the histograms show random splits.`
-    : `There are not enough teams with led games in both halves. ${teamRule}`;
+    ? `${proofCaseCoverage(state.index)} ${number(teamCount, 0)} teams qualify in the date split. ${teamRule} The dots show the date split; the histograms show random splits.`
+    : `${proofCaseCoverage(state.index)} There are not enough teams with led games in both halves. ${teamRule}`;
   elements.proofHeldUp.textContent = `They took Baron in ${number(second.opponent_takes, 0)} of ${number(second.episodes, 0)} cases with a second death (${rateText(second.episodes ? second.opponent_takes / second.episodes : 0)}), versus ${number(noSecondTakes, 0)} of ${number(noSecondCases, 0)} cases without a second death (${rateText(noSecondCases ? noSecondTakes / noSecondCases : 0)}).`;
   elements.proofHeldUpDetail.textContent = `${adjustedEpisode.ratio === null || adjustedEpisode.ratio === undefined ? "Adjusted for time and lead: no stable ratio from this sample." : `Adjusted for time and lead: ${Number(adjustedEpisode.ratio).toFixed(1)} times as often (${adjustedEpisodeRange}).`} ${seasonResults.length ? `By season: ${seasonResults.join("; ")}.` : "No season-specific episode counts in this sample."}`;
   const fiveVFive = state.index.lessons?.baron?.headcounts?.["5v5"] || {};
@@ -748,7 +752,7 @@ function renderProof() {
     const row = node("tr");
     row.append(
       node("th", "", proofKindName(item.kind)),
-      node("td", "", decision === "Yes" ? "Held up" : decision === "Not shown" ? "Not tested" : "Did not carry over"),
+      node("td", "", decision === "Yes" ? "Held up" : decision === "Not shown" ? "Not shown" : decision),
       node("td", "", Number.isFinite(Number(item.correlation)) ? Number(item.correlation).toFixed(2) : "—"),
       node("td", "", item.p === null || item.p === undefined ? "—" : Number(item.p).toFixed(3)),
     );
@@ -827,28 +831,17 @@ function renderPractice() {
   const [mostCommonKind, mostCommonCount] = Object.entries(kindCounts).sort((left, right) => Number(right[1]) - Number(left[1]))[0] || [null, 0];
   const mostCommonLabel = mostCommonKind ? slipKindLabel(mostCommonKind).replace(/^./, (letter) => letter.toLowerCase()) : "no slip kind";
   elements.practiceSlipSummary.textContent = `What happened most in your slips: ${mostCommonLabel}, ${number(mostCommonCount, 0)} of ${number(state.team.slips, 0)}.`;
-  const slips = [...(state.detail.slips || [])]
-    .sort((left, right) => (Number(right.lost) || 0) - (Number(left.lost) || 0))
-    .slice(0, 3);
-  const replaySlips = slips.filter((slip) => slip.frames?.length);
-  if (!slips.length) {
-    elements.practiceSlips.append(node("p", "", "No slips are available to review."));
-  } else {
-    for (const slip of replaySlips) {
-      const link = node("a", "practice-example-link");
-      link.href = addressFor("slips", state.team.team, null, { kind: slip.kind, gameId: slip.game_id, start: slip.start });
-      link.append(
-        node("strong", "", `${slip.date || "Date not recorded"} · Game ${slip.game ?? "?"} vs ${publicTeamName(slip.opponent_id, slip.opponent, "another team")} · ${formatTime(slip.start)}`),
-        node("span", "", slip.text || detailsFor(slip)),
-        node("span", "practice-watch-button", "Watch replay"),
-      );
-      elements.practiceSlips.append(link);
-    }
-    const shownDates = new Set(replaySlips.map((slip) => slip.date || "Date not recorded"));
-    const dates = [...new Set(slips.filter((slip) => !slip.frames?.length).map((slip) => slip.date || "Date not recorded"))]
-      .filter((date) => !shownDates.has(date));
-    if (dates.length) elements.practiceSlips.append(node("p", "practice-film-dates", `Other dates: ${dates.join(", ")}.`));
-    if (!replaySlips.length && !dates.length) elements.practiceSlips.append(node("p", "", "No slip replay is available."));
+  const replaySlips = practiceSlipReplays(state.detail.slips || [], mostCommonKind);
+  elements.practiceSlips.append(node("p", "practice-film-dates", practiceSlipReplayNote(replaySlips.length)));
+  for (const slip of replaySlips) {
+    const link = node("a", "practice-example-link");
+    link.href = addressFor("slips", state.team.team, null, { kind: slip.kind, gameId: slip.game_id, start: slip.start });
+    link.append(
+      node("strong", "", `${slip.date || "Date not recorded"} · Game ${slip.game ?? "?"} vs ${publicTeamName(slip.opponent_id, slip.opponent, "another team")} · ${formatTime(slip.start)}`),
+      node("span", "", slip.text || detailsFor(slip)),
+      node("span", "practice-watch-button", "Watch replay"),
+    );
+    elements.practiceSlips.append(link);
   }
 
   elements.practiceDrill.replaceChildren(node("h2", "", "Practice drill"));
@@ -861,7 +854,7 @@ function renderPractice() {
     line.append(node("strong", "", `${label}: `), document.createTextNode(text));
     elements.practiceDrill.append(line);
   }
-  elements.practiceNote.textContent = "This is film review, not a forecast.";
+  elements.practiceNote.textContent = "The same drill for every team: we could not show that a team's kinds of slip carry over to later matches.";
 }
 
 async function renderOpponent() {
