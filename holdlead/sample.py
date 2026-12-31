@@ -135,6 +135,13 @@ def _slip_events(series_number, game_number, team_a, team_b, second, game_id):
 
 def _extra_events(series_number, game_number, team_a, team_b, second, game_id):
     minute = second // 60
+    episode_mode = (series_number + game_number) % 3
+    episode_enabled = (series_number + game_number) % 16 == 0
+    current_lead = _gold_lead(series_number, team_a, team_b, 24, game_number)
+    leading_team = team_a if current_lead >= 0 else team_b
+    trailing_team = team_b if leading_team == team_a else team_a
+    leading_side = "blue" if leading_team == team_a else "red"
+    trailing_side = "red" if leading_team == team_a else "blue"
     events = []
     if second == 840:
         victim_team = team_b
@@ -157,6 +164,35 @@ def _extra_events(series_number, game_number, team_a, team_b, second, game_id):
             )
         )
 
+    if second == 1500 and episode_enabled:
+        victim_state = _player_state(leading_team, leading_side, 0, second)
+        victim_state["game"] = {"position": victim_state["position"]}
+        events.append(
+            _event(
+                f"{game_id}-episode-first-death",
+                "player-killed-player",
+                _actor(trailing_team, 0),
+                {"type": "player", "id": f"{leading_team}-player-1", "state": victim_state},
+            )
+        )
+    if second == 1519 and episode_enabled and episode_mode in {0, 1}:
+        victim_team = leading_team if episode_mode == 0 else trailing_team
+        victim_side = leading_side if episode_mode == 0 else trailing_side
+        victim_index = 1 if episode_mode == 0 else 0
+        victim_state = _player_state(victim_team, victim_side, victim_index, second)
+        victim_state["game"] = {"position": victim_state["position"]}
+        events.append(
+            _event(
+                f"{game_id}-episode-second-death-{episode_mode}",
+                "player-killed-player",
+                _actor(trailing_team if episode_mode == 0 else leading_team, 1),
+                {"type": "player", "id": f"{victim_team}-player-{victim_index + 1}", "state": victim_state},
+            )
+        )
+    if second == 1560 and episode_enabled and episode_mode in {0, 1}:
+        baron_taker = trailing_team if episode_mode == 0 else leading_team
+        events.append(_event(f"{game_id}-episode-baron", "player-completed-slayBaron", _actor(baron_taker, 0)))
+
     taker = team_a if minute % 2 == 0 else team_b
     other = team_b if taker == team_a else team_a
     if second == 480:
@@ -172,7 +208,7 @@ def _extra_events(series_number, game_number, team_a, team_b, second, game_id):
                 {"type": "tower", "id": f"{lost_side}-turret-top-1"},
             )
         )
-    if second == 1620:
+    if second == 1620 and (episode_mode == 2 or not episode_enabled):
         leading_team = team_a if (series_number + game_number) % 2 == 0 else team_b
         mode = (series_number + game_number) % 3
         trailing_team = team_b if leading_team == team_a else team_a
@@ -189,7 +225,7 @@ def _extra_events(series_number, game_number, team_a, team_b, second, game_id):
 def _game_events(series_number, game_number, team_a, team_b, duration_minutes, pause):
     game_id = f"sample-game-{series_number:02d}-{game_number}"
     start = datetime(2025, 4, 3, tzinfo=timezone.utc) + timedelta(days=series_number - 1, hours=(game_number - 1) * 3)
-    clocks = list(range(0, duration_minutes * 60 + 1, 60))
+    clocks = sorted(set(range(0, duration_minutes * 60 + 1, 60)) | {1519})
     if pause:
         pause_at = 900
         index = clocks.index(pause_at)

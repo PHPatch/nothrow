@@ -42,14 +42,29 @@ def _rosters(game):
 def _alive_state_data(game):
     position_rows = defaultdict(list)
     life_rows = defaultdict(list)
+    events = sorted(game.get("events", []), key=lambda event: event.get("t", -1))
+    kills = defaultdict(list)
+    for event in events:
+        if event.get("kind") == "kill" and event.get("victim") is not None:
+            kills[str(event["victim"])].append(event.get("t", -1))
     for row in game.get("pos", []):
         if len(row) >= 5:
-            position_rows[str(row[1])].append((row[0], bool(row[4])))
-    for event in game.get("events", []):
+            player_id = str(row[1])
+            alive = bool(row[4])
+            kill_times = kills.get(player_id, [])
+            kill_index = bisect_right(kill_times, row[0]) - 1
+            if alive and kill_index >= 0 and row[0] <= kill_times[kill_index] + 3:
+                alive = False
+            position_rows[player_id].append((row[0], alive))
+    for event in events:
         if event.get("kind") == "kill" and event.get("victim") is not None:
             life_rows[str(event["victim"])].append((event.get("t", -1), False))
         elif event.get("kind") == "respawn" and event.get("player") is not None:
-            life_rows[str(event["player"])].append((event.get("t", -1), True))
+            player_id = str(event["player"])
+            kill_times = kills.get(player_id, [])
+            kill_index = bisect_right(kill_times, event.get("t", -1)) - 1
+            if kill_index < 0 or event.get("t", -1) > kill_times[kill_index] + 3:
+                life_rows[player_id].append((event.get("t", -1), True))
     positions = {}
     transitions = {}
     for player_id, rows in position_rows.items():

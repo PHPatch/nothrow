@@ -1,0 +1,13 @@
+A second strict review asked for a lesson a coach can act on. Build its engine: holdlead/episodes.py, tests first with invented matches. No page changes in this step.
+
+EPISODE. A leading team loses its first player while Baron is up. At second a (a kill): Baron is up (first spawn 25:00 in 2025, 20:00 in 2026, then 360 s after each take); the victim's team led by 2,000 or more at a-1; all ten players were alive at a-1; no other episode of this game started less than 90 s before; and the match runs at least 90 s more. Reuse the head-count and Baron-up code of baron.py. Order events by time; a player is dead from the kill until the first recorded sign of life more than 3 s later.
+NO HINDSIGHT. Decide the group only from the first 20 seconds, count Baron only after them:
+- leave the episode out if any Baron was taken at or before a+20;
+- "second": another player of the leading team died in (a, a+20];
+- otherwise "traded": at least one opponent died in (a, a+20];
+- otherwise "alone";
+- result: who took Baron first in (a+20, a+80]: opponent, leader or nobody.
+For all teams together, each season, each lead band (2,000-3,999, 4,000-6,999, 7,000 on), each time band (before 25, 25-30, 30 on) and each team: episodes, opponent takes, leader takes, games won by the leading team, distinct games. Also the ratio "second" against the other two together, adjusted for time and lead band (the Mantel-Haenszel method in baron.py) with a 95% range from resampling whole games.
+FILM. For each team up to four episodes with full replays, newest first: "second" where the opponent took Baron first, then "traded" where the leader took it. Replay from 15 s before a to 10 s after the Baron take (or a+80). Store the seconds of: first death, second death or trade, end of the 20 seconds, Baron take; and the respawn seconds left at a+20. Same ten-player checks and 400 KB limit as the other replays. Store under "episodes" in index.json and in each team file.
+A separate count on the real matches gave, as (episodes, opponent took, leader took, won): second 209, 82, 15, 121; traded 109, 3, 41, 99; alone 217, 30, 17, 167; 535 episodes in 441 games; adjusted ratio about 3.45. Don't hard-code these; say in your result that the real totals still need checking outside. Test: a second death at 19, 20 and 21 s; Baron taken at 20 and at 21 s; a trade; two episodes 60 s apart; Baron not up; nine alive; the match ending early.
+Add step 19 to docs/junie/README.md. Run all tests, rebuild the sample, don't commit.

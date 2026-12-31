@@ -50,6 +50,8 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
     assert index["proof"]["random_splits"] == PROOF_RESAMPLES
     assert index["proof"]["slip_rate_power"]["simulations"] == PROOF_RESAMPLES
     assert index["lessons"]["baron"]["adjusted"]["resamples"] == PROOF_RESAMPLES
+    assert index["lessons"]["episodes"]["summary"]["episodes"] > 0
+    assert index["lessons"]["episodes"]["adjusted"]["resamples"] == PROOF_RESAMPLES
     assert "caught_adjustment" not in index["proof"]
     assert len(index["proof"]["kinds"]) == 5
     assert list(index["lessons"]["baron"]["by_time"]) == ["before 25", "25 to 30", "30 on"]
@@ -70,6 +72,7 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
     northgate_data = json.loads((output / northgate["file"]).read_text(encoding="utf-8"))
     assert len(northgate_data["slips"]) == northgate["slips"]
 
+    episode_replays = 0
     for team in index["teams"]:
         assert team["last_game"] == max(
             game["date"] for game in games if team["team"] in game["teams"]
@@ -96,7 +99,21 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
                 assert clip["frames"][-1]["t"] == clip["taken_at"] + 15
                 assert any(event["kind"] == "baron" for frame in clip["frames"] for event in frame.get("e", []))
         assert sum("frames" in clip for clip in data["baron_film"]) <= 3
-        for replay_item in [*data["slips"], *data["baron_film"]]:
+        assert len(data["episodes"]) <= 4
+        assert [(episode["group"], episode["outcome"]) for episode in data["episodes"]] == sorted(
+            ((episode["group"], episode["outcome"]) for episode in data["episodes"]),
+            key=lambda item: (0 if item == ("second", "opponent") else 1),
+        )
+        for episode in data["episodes"]:
+            assert episode["markers"]["first_death"] == episode["t"]
+            assert episode["markers"]["twenty_seconds_end"] == episode["t"] + 20
+            if "frames" in episode:
+                episode_replays += 1
+                assert episode["frames"][0]["t"] == max(0, episode["t"] - 15)
+                assert episode["frames"][-1]["t"] == (
+                    episode["taken_at"] + 10 if episode["taken_at"] is not None else episode["t"] + 80
+                )
+        for replay_item in [*data["slips"], *data["baron_film"], *data["episodes"]]:
             if not replay_item.get("frames"):
                 continue
             match = data["games"][str(replay_item["game_id"])]
@@ -107,6 +124,7 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
                 assert len(frame["g"]) == len(match["team_order"]) == 2
             assert any(frame.get("e") for frame in replay_item["frames"])
 
+    assert episode_replays > 0
     assert index["seasons"] == sorted({int(game["date"][:4]) for game in games})
 
 

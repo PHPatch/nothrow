@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .baron import analyze_baron
+from .episodes import analyze_episodes
 from .feed import normalize_game, read_series
 from .proof import analyze_proof
 from .sample import write_sample
@@ -351,6 +352,32 @@ def _baron_film(games, moments, team_id):
     return film
 
 
+def _episode_film(games, episodes, team_id):
+    game_by_id = {str(game.get("game_id")): game for game in games if game.get("game_id") is not None}
+    team_episodes = [
+        {**episode, "game": episode.get("number")}
+        for episode in episodes
+        if episode["team"] == str(team_id)
+    ]
+    newest_first = lambda item: (item.get("date") or "", item.get("game") or 0, item["t"])
+    selected = []
+    for group, outcome in (("second", "opponent"), ("traded", "leader")):
+        candidates = sorted(
+            (item for item in team_episodes if item["group"] == group and item["outcome"] == outcome),
+            key=newest_first,
+            reverse=True,
+        )
+        selected.extend(candidates[:max(0, 4 - len(selected))])
+    for item in selected:
+        game = game_by_id.get(str(item["game_id"]))
+        if not game:
+            continue
+        end = item["taken_at"] + 10 if item["taken_at"] is not None else item["t"] + 80
+        item["_game"] = game
+        item["_frames"] = replay_window(game, max(0, item["t"] - 15), end)
+    return selected
+
+
 def _baron_headcounts(moments):
     result = {}
     for headcount in ("5v5", "4v5", "5v4"):
@@ -397,6 +424,8 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
     rows = team_table(games)
     baron_analysis = analyze_baron(games, bootstrap_resamples=500 if resamples is None else resamples)
     baron_moments = baron_analysis["moments"]
+    episode_analysis = analyze_episodes(games, bootstrap_resamples=500 if resamples is None else resamples)
+    episodes = episode_analysis["episodes_data"]
     league = next(row for row in rows if row["team"] == "league")
     eligible = [row for row in rows if row["team"] != "league" and row["games_led"] >= minimum_games_led]
     eligible.sort(key=lambda row: (row["name"].casefold(), str(row["team"])))
@@ -409,6 +438,8 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
             if moment["team"] == team_id and moment["headcount"] == "4v5" and moment["outcome"] == "opponent"
         ]
         film_game_ids = {moment["game_id"] for moment in team_film_moments}
+        episode_film = _episode_film(games, episodes, team_id)
+        film_game_ids.update(item["game_id"] for item in episode_film if "_frames" in item)
         slips, matches = _slips_for_team(games, team_id, film_game_ids)
         slips.sort(key=lambda slip: (slip.get("date") or "", slip.get("game") or 0, slip["start"]), reverse=True)
         film = _baron_film(games, baron_moments, team_id)
@@ -458,11 +489,21 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
             slip.pop("_game", None)
 
         team_path = output / _team_file_name(team_id)
-        base = {"team": team_id, "name": row["name"], "games": matches, "slips": slips, "baron_film": film}
+        base = {
+            "team": team_id,
+            "name": row["name"],
+            "games": matches,
+            "slips": slips,
+            "baron_film": film,
+            "episodes": episode_film,
+        }
         film_games = {id(item): item.pop("_game", None) for item in film}
         film_frames = [(item, item.pop("frames")) for item in film if "frames" in item]
+        episode_games = {id(item): item.pop("_game", None) for item in episode_film}
+        episode_frames = [(item, item.pop("_frames")) for item in episode_film if "_frames" in item]
         replay_game_ids = {str(slip.get("game_id")) for slip, _ in distinct}
         replay_game_ids.update(str(item.get("game_id")) for item, _ in film_frames)
+        replay_game_ids.update(str(item.get("game_id")) for item, _ in episode_frames)
         base["games"] = {game_id: match for game_id, match in matches.items() if game_id in replay_game_ids}
         payload = _encode(base)
         if len(payload) >= TEAM_FILE_LIMIT:
@@ -471,6 +512,16 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
             game = film_games.get(id(item))
             if not game or not game.get("players") or not game.get("teams"):
                 raise ValueError(f"Baron replay for game {item.get('game_id')} is missing its source game")
+            item["frames"] = _compact_frames(frames, game)
+            candidate_payload = _encode(base)
+            if len(candidate_payload) >= TEAM_FILE_LIMIT:
+                del item["frames"]
+            else:
+                payload = candidate_payload
+        for item, frames in episode_frames:
+            game = episode_games.get(id(item))
+            if not game or not game.get("players") or not game.get("teams"):
+                raise ValueError(f"Episode replay for game {item.get('game_id')} is missing its source game")
             item["frames"] = _compact_frames(frames, game)
             candidate_payload = _encode(base)
             if len(candidate_payload) >= TEAM_FILE_LIMIT:
@@ -489,7 +540,7 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
             else:
                 payload = candidate_payload
 
-        for replay_item in [*slips, *film]:
+        for replay_item in [*slips, *film, *episode_film]:
             frames = replay_item.get("frames")
             if frames:
                 game_id = str(replay_item.get("game_id"))
@@ -518,6 +569,7 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
         "proof": proof,
         "lessons": {
             "baron": baron_public,
+            "episodes": {key: value for key, value in episode_analysis.items() if key != "episodes_data"},
             "lead_slips": _lead_slip_cells(games),
         },
         "invented": invented,
