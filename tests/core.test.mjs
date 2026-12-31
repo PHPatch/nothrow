@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   addressFor,
+  aliveHeadcountCaption,
   assignPlayerInitials,
   defaultTeam,
   describeMapPlayers,
@@ -22,6 +23,7 @@ import {
   practiceLeagueSentence,
   practiceRecommendation,
   recentFirstSlips,
+  replayFirstSlips,
   recentOpponent,
   replayCaption,
   resolveAddress,
@@ -100,6 +102,31 @@ test("filters by kind and games we lost without mutating the list", () => {
     { kind: "fight" },
   ], "has-replay"), [{ kind: "fight", frames: [{ t: 1 }] }]);
   assert.equal(slips.length, 3);
+});
+
+test("Baron film lists replays before moments without one", () => {
+  const moments = [
+    { game_id: "old", date: "2025-01-01" },
+    { game_id: "new", date: "2025-02-01", frames: [{ t: 1 }] },
+    { game_id: "middle", date: "2025-01-15" },
+    { game_id: "newer", date: "2025-03-01", frames: [{ t: 2 }] },
+  ];
+
+  assert.deepEqual(replayFirstSlips(moments).map((item) => item.game_id), ["newer", "new", "middle", "old"]);
+  assert.equal(moments[0].frames, undefined);
+});
+
+test("alive headcount caption names both teams and updates from the current frame", () => {
+  const players = {
+    b1: { team: "blue" }, b2: { team: "blue" }, b3: { team: "blue" }, b4: { team: "blue" }, b5: { team: "blue" },
+    r1: { team: "red" }, r2: { team: "red" }, r3: { team: "red" }, r4: { team: "red" }, r5: { team: "red" },
+  };
+  const teams = { red: { name: "FlyQuest" }, blue: { name: "Cloud9 Kia" } };
+  const frame = { players: Object.fromEntries(Object.keys(players).map((id) => [id, { alive: id !== "b5" }])) };
+
+  assert.equal(aliveHeadcountCaption(frame, players, teams, "blue"), "Cloud9 Kia 4 alive, FlyQuest 5 alive");
+  frame.players.b5.alive = true;
+  assert.equal(aliveHeadcountCaption(frame, players, teams, "blue"), "Cloud9 Kia 5 alive, FlyQuest 5 alive");
 });
 
 test("led-game buckets combine wins and losses and handle an empty team", () => {

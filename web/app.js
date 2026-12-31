@@ -1,5 +1,6 @@
 import {
   addressFor,
+  aliveHeadcountCaption,
   assignPlayerInitials,
   describeMapPlayers,
   filterSlips,
@@ -12,6 +13,7 @@ import {
   mapPoint,
   opponentSentence,
   recentFirstSlips,
+  replayFirstSlips,
   recentOpponent,
   replayCaption,
   resolveAddress,
@@ -792,10 +794,8 @@ function renderSlipList(selectDefault = false) {
   const slips = baronView
     ? state.detail?.baron_film || []
     : state.detail?.slips || [];
-  const visible = filterSlips(slips, elements.kindFilter.value, elements.lostFilter.checked).sort((left, right) =>
-    String(right.date || "").localeCompare(String(left.date || ""))
-      || (Number(right.game) || 0) - (Number(left.game) || 0)
-      || (Number(right.start) || 0) - (Number(left.start) || 0));
+  const filtered = filterSlips(slips, elements.kindFilter.value, elements.lostFilter.checked);
+  const visible = baronView ? replayFirstSlips(filtered) : recentFirstSlips(filtered);
   const displayed = visible.slice(0, state.listLimit);
   if (selectDefault || !displayed.includes(state.selectedSlip)) {
     const previousSlip = state.selectedSlip;
@@ -977,15 +977,19 @@ function renderTowers(frame, slip) {
 }
 
 function eventCaption(frame, slip) {
+  const context = gameContext(slip);
+  const headcounts = aliveHeadcountCaption(frame, context.players || {}, context.teams || {}, state.detail.team);
+  const prefix = `${formatTime(frame.t)}${headcounts ? ` · ${headcounts}` : ""}`;
   if (!frame.events?.length) {
     const lead = leadAtFrame(frame, slip);
     const leadText = lead === null ? "Match replay" : lead < 0
       ? `${number(Math.abs(lead), 0)} gold behind`
       : lead > 0 ? `${number(lead, 0)} gold ahead` : "Even gold";
-    return `${formatTime(frame.t)} · ${leadText}`;
+    return `${prefix} · ${leadText}`;
   }
-  const context = gameContext(slip);
-  return replayCaption(frame.events.slice(-1), frame.t, context.players || {}, context.teams || {});
+  const eventText = replayCaption(frame.events.slice(-1), frame.t, context.players || {}, context.teams || {})
+    .replace(/^\d+:\d+\s*/, "");
+  return `${prefix} · ${eventText}`;
 }
 
 function renderGoldLine(slip, frames) {

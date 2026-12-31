@@ -1,6 +1,7 @@
 from holdlead.feed import read_series
+from holdlead.proof import _game_totals
 from holdlead.sample import write_sample
-from holdlead.slips import find_slips, lead_at, lead_minutes, replay, team_table
+from holdlead.slips import find_slips, game_led, lead_at, lead_minutes, replay, team_table
 
 
 BLUE = "blue-id"
@@ -123,6 +124,23 @@ def test_lead_minutes_stops_when_a_slip_can_no_longer_start():
     record = game([gold_at(720, 2500)], length=1000)
 
     assert lead_minutes(record, BLUE) == 190 / 60
+
+
+def test_led_game_counts_a_full_minute_only_inside_the_last_ninety_seconds():
+    record = game([gold_at(720, 0), gold_at(930, 2500)], length=1000, winner=RED)
+
+    row = next(item for item in team_table([record]) if item["team"] == BLUE)
+    proof_totals, _ = _game_totals(record, BLUE)
+
+    assert lead_minutes(record, BLUE) == 0
+    assert game_led(record, BLUE) is True
+    assert row["games_led"] == row["led_lost"] == 1
+    assert row["led_games_by_slips"] == {
+        "won": {"0": 0, "1": 0, "2+": 0},
+        "lost": {"0": 1, "1": 0, "2+": 0},
+    }
+    assert proof_totals["games_led"] == proof_totals["led_lost"] == 1
+    assert proof_totals["led_games_by_slips"] == {"0": 1, "1": 0, "2+": 0}
 
 
 def test_team_table_summarizes_invented_sample_by_team_and_kind(tmp_path):

@@ -124,6 +124,26 @@ def _compact_frames(frames, game):
     return compact
 
 
+def _validate_replay_frames(frames, match, replay_label):
+    player_order = match.get("player_order", [])
+    team_order = match.get("team_order", [])
+    if len(player_order) != 10 or len(match.get("players", {})) != 10:
+        raise ValueError(f"Invalid stored replay {replay_label}: expected ten players in its roster")
+    if len(team_order) != 2 or len(match.get("teams", {})) != 2:
+        raise ValueError(f"Invalid stored replay {replay_label}: expected two teams in its roster")
+    if player_order != list(match["players"]) or team_order != list(match["teams"]):
+        raise ValueError(f"Invalid stored replay {replay_label}: frame order does not match its roster order")
+    if not frames:
+        raise ValueError(f"Invalid stored replay {replay_label}: it has no frames")
+    if not any(frame.get("e") for frame in frames):
+        raise ValueError(f"Invalid stored replay {replay_label}: it has no events")
+    for frame_index, frame in enumerate(frames, start=1):
+        if len(frame.get("p", [])) != len(player_order):
+            raise ValueError(f"Invalid stored replay {replay_label}: frame {frame_index} does not match its player roster order")
+        if len(frame.get("g", [])) != len(team_order) or any(value is None for value in frame["g"]):
+            raise ValueError(f"Invalid stored replay {replay_label}: frame {frame_index} must have two gold values in team roster order")
+
+
 def _lead_slip_cells(games):
     result = []
     for period_start, period_end, period_label in LEAD_PERIODS:
@@ -314,7 +334,7 @@ def _baron_film(games, moments, team_id):
     film = sorted(found.values(), key=lambda item: (item.get("date") or "", item.get("game") or 0, item["taken_at"]), reverse=True)
     for item in film[:3]:
         item["frames"] = replay_window(
-            item.pop("_game"),
+            item["_game"],
             max(0, item["taken_at"] - 75),
             item["taken_at"] + 15,
             interval=6,
@@ -430,20 +450,32 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
         if len(payload) >= TEAM_FILE_LIMIT:
             raise ValueError(f"Team file without replay frames exceeds 400 KB: {team_path}")
         for item, frames in film_frames:
-            item["frames"] = _compact_frames(frames, item.pop("_game", {}))
+            game = item.pop("_game", None)
+            if not game or not game.get("players") or not game.get("teams"):
+                raise ValueError(f"Baron replay for game {item.get('game_id')} is missing its source game")
+            item["frames"] = _compact_frames(frames, game)
             candidate_payload = _encode(base)
             if len(candidate_payload) >= TEAM_FILE_LIMIT:
                 del item["frames"]
             else:
                 payload = candidate_payload
         for slip, game in distinct:
-            frames = _compact_frames(replay(game, slip), game)
+            replay_frames = replay(game, slip)
+            if not any(frame.get("events") for frame in replay_frames):
+                continue
+            frames = _compact_frames(replay_frames, game)
             slip["frames"] = frames
             candidate_payload = _encode(base)
             if len(candidate_payload) >= TEAM_FILE_LIMIT:
                 del slip["frames"]
             else:
                 payload = candidate_payload
+
+        for replay_item in [*slips, *film]:
+            frames = replay_item.get("frames")
+            if frames:
+                game_id = str(replay_item.get("game_id"))
+                _validate_replay_frames(frames, matches[game_id], f"for game {game_id}")
 
         team_path.write_bytes(payload)
         last_game = max(

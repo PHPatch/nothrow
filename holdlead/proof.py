@@ -1,7 +1,7 @@
 import math
 import random
 
-from .slips import SLIP_KINDS, find_slips, lead_minutes
+from .slips import SLIP_KINDS, find_slips, game_led, lead_minutes
 
 
 SHUFFLES = 10_000
@@ -115,7 +115,7 @@ def _game_totals(game, team_id):
     for slip in slips:
         if slip["kind"] in totals["kinds"]:
             totals["kinds"][slip["kind"]] += 1
-    if minutes >= 1:
+    if game_led(game, team_id):
         totals["games_led"] = 1
         totals["led_lost"] = int(not won)
         bucket = "0" if not slips else "1" if len(slips) == 1 else "2+"

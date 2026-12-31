@@ -149,6 +149,14 @@ export function recentFirstSlips(slips) {
       || (Number(right.start) || 0) - (Number(left.start) || 0));
 }
 
+export function replayFirstSlips(slips) {
+  return [...(slips || [])].sort((left, right) =>
+    Number(Boolean(right.frames?.length)) - Number(Boolean(left.frames?.length))
+      || String(right.date || "").localeCompare(String(left.date || ""))
+      || (Number(right.game) || 0) - (Number(left.game) || 0)
+      || (Number(right.start) || 0) - (Number(left.start) || 0));
+}
+
 export function interpolateReplayFrame(frames, time) {
   const rows = frames || [];
   if (!rows.length) return null;
@@ -338,6 +346,18 @@ export function replayCaption(events, frameTime, players = {}, teams = {}) {
     return `${time} ${teamName} makes a play`;
   });
   return captions.join(" · ");
+}
+
+export function aliveHeadcountCaption(frame, players = {}, teams = {}, firstTeamId = null) {
+  const teamEntries = Object.entries(teams || {}).sort(([leftId], [rightId]) => {
+    if (firstTeamId === null || firstTeamId === undefined) return 0;
+    return Number(String(rightId) === String(firstTeamId)) - Number(String(leftId) === String(firstTeamId));
+  });
+  return teamEntries.map(([teamId, team]) => {
+    const roster = Object.entries(players || {}).filter(([, player]) => String(player.team) === String(teamId));
+    const alive = roster.filter(([playerId]) => frame?.players?.[playerId]?.alive === true).length;
+    return `${team.name || teamId} ${alive} alive`;
+  }).join(", ");
 }
 
 export function linePath(points) {

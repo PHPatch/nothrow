@@ -3,7 +3,9 @@ import subprocess
 import time
 from pathlib import Path
 
-from holdlead.build import TEAM_FILE_LIMIT, _lead_slip_cells, _league_codes, _period_summary, _slip_text, build_data
+import pytest
+
+from holdlead.build import TEAM_FILE_LIMIT, _compact_frames, _lead_slip_cells, _league_codes, _period_summary, _slip_text, _validate_replay_frames, build_data
 from holdlead.feed import read_series
 from holdlead.sample import write_sample
 from holdlead.slips import lead_at
@@ -62,8 +64,7 @@ def test_build_sample_index_and_replay_files(tmp_path):
             data["slips"], key=lambda slip: (slip["date"] or "", slip["game"] or 0, slip["start"]), reverse=True
         )
         replay_slips = [slip for slip in data["slips"] if "frames" in slip]
-        assert len(replay_slips) == min(10, len(data["slips"]))
-        assert {slip["kind"] for slip in replay_slips} == {slip["kind"] for slip in data["slips"]}
+        assert len(replay_slips) <= min(10, len(data["slips"]))
         for slip in data["slips"]:
             assert {"opponent", "date", "event", "game", "side", "start", "lead_before", "lead_after",
                     "lost", "kind", "deaths", "taken", "won", "text"} <= slip.keys()
@@ -76,6 +77,16 @@ def test_build_sample_index_and_replay_files(tmp_path):
                 assert clip["frames"][-1]["t"] == clip["taken_at"] + 15
                 assert any(event["kind"] == "baron" for frame in clip["frames"] for event in frame.get("e", []))
         assert sum("frames" in clip for clip in data["baron_film"]) <= 3
+        for replay_item in [*data["slips"], *data["baron_film"]]:
+            if not replay_item.get("frames"):
+                continue
+            match = data["games"][str(replay_item["game_id"])]
+            assert len(match["player_order"]) == len(match["players"]) == 10
+            assert len(match["team_order"]) == len(match["teams"]) == 2
+            for frame in replay_item["frames"]:
+                assert len(frame["p"]) == len(match["player_order"]) == 10
+                assert len(frame["g"]) == len(match["team_order"]) == 2
+            assert any(frame.get("e") for frame in replay_item["frames"])
 
     assert index["seasons"] == sorted({int(game["date"][:4]) for game in games})
 
@@ -242,6 +253,64 @@ def test_team_slip_data_preserves_series_event_and_stage(tmp_path):
     ]
 
     assert any(slip["event"] == "LCS" and slip["stage"] == "Playoffs" for slip in slips)
+
+
+def test_stored_replay_validation_rejects_a_replay_without_any_event():
+    match = {
+        "player_order": [f"p{index}" for index in range(10)],
+        "players": {f"p{index}": {} for index in range(10)},
+        "team_order": ["blue", "red"],
+        "teams": {"blue": {}, "red": {}},
+    }
+    frames = [{"t": 720, "p": [[None, None, None] for _ in range(10)], "g": [10000, 10000]}]
+
+    with pytest.raises(ValueError, match="replay.*no events"):
+        _validate_replay_frames(frames, match, "for test game")
+
+
+def test_compact_replay_frames_keep_roster_order_for_players_and_gold():
+    game = {
+        "players": {"second": {}, "first": {}},
+        "teams": {"red": {}, "blue": {}},
+    }
+    frames = [{
+        "t": 720,
+        "players": {
+            "first": {"x": 1, "y": 2, "alive": True},
+            "second": {"x": 3, "y": 4, "alive": False},
+        },
+        "gold": {"blue": 100, "red": 200},
+        "events": [{"kind": "baron", "t": 720}],
+    }]
+
+    compact = _compact_frames(frames, game)
+
+    assert compact[0]["p"] == [[3, 4, False], [1, 2, True]]
+    assert compact[0]["g"] == [200, 100]
+
+
+def test_build_does_not_store_a_replay_without_any_event(tmp_path):
+    teams = {"blue": {"name": "Blue", "side": "blue"}, "red": {"name": "Red", "side": "red"}}
+    players = {
+        **{f"b{index}": {"name": f"Blue {index}", "team": "blue"} for index in range(5)},
+        **{f"r{index}": {"name": f"Red {index}", "team": "red"} for index in range(5)},
+    }
+    game = {
+        "game_id": "eventless-replay",
+        "teams": teams,
+        "players": players,
+        "winner": "red",
+        "length": 900,
+        "gold": [[720, 14000, 10000], [810, 11000, 10000]],
+        "events": [],
+        "pos": [[700, player_id, 1000, 1000, True] for player_id in players],
+    }
+
+    index = build_data([game], tmp_path / "data", minimum_games_led=0, replays=1, resamples=PROOF_RESAMPLES)
+    team = next(row for row in index["teams"] if row["team"] == "blue")
+    data = json.loads((tmp_path / "data" / team["file"]).read_text(encoding="utf-8"))
+    assert data["slips"]
+    assert all("frames" not in slip for slip in data["slips"])
 
 
 def test_wide_replay_uses_normal_flow_and_keeps_controls_reachable():

@@ -1,0 +1,7 @@
+Two faults found on the real matches. Write the failing tests first.
+
+1. Every Baron replay is empty: no players, no gold. In build.py the film frames are compacted with `item.pop("_game", {})`, which is an empty dict, so `_compact_frames` finds no teams or players. Pass the real game. Never fall back to an empty game silently: raise an error. Add a build check that runs on every build, sample and real: each stored replay must have ten players and two gold values in every frame, in the same order as its roster, and at least one event; stop the build with a clear message if not. Film rows need the roster shown under the map too.
+2. Step 13 changed two things at once. Rates must divide by minutes at risk (keep that). But "games led" must go back to its own meaning: at least one minute 2,000 or more ahead after 12:00, counting the whole game to the end. On the real matches that is 1,920 games led and 330 lost for the league, 102 and 15 for Cloud9 Kia, and it must be the same on every page, in the proof and in the 0, 1, 2+ slips counts. Test with a game whose only lead minute is inside the last 90 seconds.
+3. In a Baron replay the caption should count heads: "Cloud9 Kia 4 alive, FlyQuest 5 alive" next to the clock, updated as it plays. Show it for slips too.
+4. On the slip list, the counter says "6 of 6 Baron moments" but three have no replay. Put the ones with replays first.
+Run all tests, rebuild the sample, and open a Baron replay from the sample in a script to check that it has ten players. Don't commit.

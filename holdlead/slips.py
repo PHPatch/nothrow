@@ -152,23 +152,31 @@ def find_slips(game, team):
     return slips
 
 
-def lead_minutes(game, team):
-    """Return minutes spent at least 2,000 gold ahead while a slip can start."""
-    length = game.get("length", 0)
-    risk_end = length - SLIP_WINDOW
-    if risk_end <= LEAD_START:
+def _lead_seconds(game, team, start, end):
+    if end <= start:
         return 0
 
-    changes = sorted({row[0] for row in game.get("gold", []) if LEAD_START < row[0] < risk_end})
+    changes = sorted({row[0] for row in game.get("gold", []) if start < row[0] < end})
     elapsed = 0
-    cursor = LEAD_START
+    cursor = start
     for change in changes:
         if lead_at(game, team, cursor) >= LEAD_THRESHOLD:
             elapsed += change - cursor
         cursor = change
     if lead_at(game, team, cursor) >= LEAD_THRESHOLD:
-        elapsed += risk_end - cursor
-    return elapsed / 60
+        elapsed += end - cursor
+    return elapsed
+
+
+def lead_minutes(game, team):
+    """Return minutes spent at least 2,000 gold ahead while a slip can start."""
+    risk_end = game.get("length", 0) - SLIP_WINDOW
+    return _lead_seconds(game, team, LEAD_START, risk_end) / 60
+
+
+def game_led(game, team):
+    """Return whether the team led by at least 2,000 gold for one minute after 12:00."""
+    return _lead_seconds(game, team, LEAD_START, game.get("length", 0)) >= 60
 
 
 def _team_game_summary(entries):
@@ -188,7 +196,7 @@ def _team_game_summary(entries):
         for kind in kinds_in_game:
             result["kind_outcomes"][kind]["games"] += 1
             result["kind_outcomes"][kind]["games_lost"] += int(not won)
-        if minutes >= 1:
+        if game_led(game, team):
             result["games_led"] += 1
             outcome = "won" if won else "lost"
             if not won:
