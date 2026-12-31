@@ -22,9 +22,10 @@ export function formatRate(value) {
 export function baronFilmAction(teamName, headcounts, replayCount) {
   const down = headcounts?.["4v5"] || {};
   const takes = Number(down.opponent_takes) || 0;
+  const barons = Number(down.opponent_barons) || 0;
   const moments = Number(down.moments) || 0;
   return {
-    text: `${teamName} with one dead: they took Baron ${formatNumber(takes)} of ${formatNumber(moments)} times. Watch ${formatNumber(replayCount)}`,
+    text: `${teamName}, one dead: they took Baron in ${formatNumber(takes)} of ${formatNumber(moments)} moments (${formatNumber(barons)} Barons). Watch ${formatNumber(replayCount)}`,
     smallSample: moments < 30,
   };
 }

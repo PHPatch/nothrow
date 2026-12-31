@@ -420,7 +420,7 @@ def _slip_buckets(team_series):
     buckets = {bucket: {"games": 0, "won": 0} for bucket in ("0", "1", "2+")}
     for data in team_series.values():
         for cached in data["games"]:
-            if cached["totals"]["lead_minutes"] < 1:
+            if not cached["totals"]["games_led"]:
                 continue
             slips = cached["slips"]
             bucket = "0" if len(slips) == 0 else "1" if len(slips) == 1 else "2+"

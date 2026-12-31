@@ -51,11 +51,11 @@ test("formats counts with grouping and low rates with two decimal places", () =>
 });
 
 test("picked-team Baron film wording uses its own counts and marks small samples", () => {
-  const teamCounts = { "4v5": { opponent_takes: 8, moments: 27 } };
+  const teamCounts = { "4v5": { opponent_takes: 8, opponent_barons: 6, moments: 27 } };
   const leagueCounts = { "4v5": { opponent_takes: 63, moments: 404 } };
 
   assert.deepEqual(baronFilmAction("Cloud9 Kia", teamCounts, 3), {
-    text: "Cloud9 Kia with one dead: they took Baron 8 of 27 times. Watch 3",
+    text: "Cloud9 Kia, one dead: they took Baron in 8 of 27 moments (6 Barons). Watch 3",
     smallSample: true,
   });
   assert.notEqual(teamCounts["4v5"].opponent_takes, leagueCounts["4v5"].opponent_takes);

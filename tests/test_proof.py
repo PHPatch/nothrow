@@ -2,6 +2,7 @@ import random
 from datetime import date, timedelta
 
 from holdlead.proof import (
+    _slip_buckets,
     analyze_proof,
     simulate_slip_rate_carryover,
     split_random_team_games,
@@ -171,3 +172,19 @@ def test_poisson_simulation_matches_known_carryover_correlation():
 
 def test_removed_caught_adjustment_is_not_reported():
     assert "caught_adjustment" not in analyze_proof([], resamples=64)
+
+
+def test_slip_buckets_include_led_games_with_under_one_minute_of_exposure():
+    team_series = {
+        "team": {
+            "games": [
+                {"totals": {"games_led": 1, "lead_minutes": 0, "wins": 0}, "slips": []},
+                {"totals": {"games_led": 1, "lead_minutes": 2, "wins": 1}, "slips": []},
+            ],
+        },
+    }
+
+    buckets = _slip_buckets(team_series)
+
+    assert sum(item["games"] for item in buckets) == 2
+    assert sum(item["won"] for item in buckets) == 1

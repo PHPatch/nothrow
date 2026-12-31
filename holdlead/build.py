@@ -302,7 +302,7 @@ def _baron_film(games, moments, team_id):
         if moment["team"] != str(team_id) or moment["headcount"] != "4v5" or moment["outcome"] != "opponent":
             continue
         key = (moment["game_id"], moment["taken_at"])
-        if key in found:
+        if key in found and found[key]["moment_at"] >= moment["t"]:
             continue
         game = game_by_id.get(moment["game_id"])
         if not game:
@@ -328,10 +328,17 @@ def _baron_film(games, moments, team_id):
             "deaths": [],
             "taken": [{"t": taken_at, "kind": "baron", "team": opponent_id}],
             "won": game.get("winner") is not None and str(game.get("winner")) == str(team_id),
-            "text": f"{opponent.get('name') or opponent_id or 'The opponent'} took Baron at {taken_at // 60}:{taken_at % 60:02d} while this team had four alive against five.",
+            "text": (
+                f"{opponent.get('name') or opponent_id or 'The opponent'} took Baron at "
+                f"{taken_at // 60}:{taken_at % 60:02d}. At {moment['t'] // 60}:{moment['t'] % 60:02d} "
+                f"{team_info.get('name') or team_id} had four alive against five."
+            ),
+            "moment_at": moment["t"],
             "_game": game,
         }
     film = sorted(found.values(), key=lambda item: (item.get("date") or "", item.get("game") or 0, item["taken_at"]), reverse=True)
+    for item in film:
+        item.pop("moment_at", None)
     for item in film[:3]:
         item["frames"] = replay_window(
             item["_game"],
@@ -354,7 +361,17 @@ def _baron_headcounts(moments):
             "moments": len(rows),
             "games": len({moment["game_id"] for moment in rows}),
             "opponent_takes": opponent_takes,
+            "opponent_barons": len({
+                (moment["game_id"], moment["taken_at"])
+                for moment in rows
+                if moment["outcome"] == "opponent"
+            }),
             "leader_takes": leader_takes,
+            "leader_barons": len({
+                (moment["game_id"], moment["taken_at"])
+                for moment in rows
+                if moment["outcome"] == "leader"
+            }),
             "nobody": sum(moment["outcome"] == "nobody" for moment in rows),
             "opponent_rate": opponent_takes / len(rows) if rows else 0,
             "leader_rate": leader_takes / len(rows) if rows else 0,

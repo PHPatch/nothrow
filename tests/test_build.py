@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import holdlead.build as build_module
-from holdlead.build import TEAM_FILE_LIMIT, _compact_frames, _lead_slip_cells, _league_codes, _period_summary, _read_games, _slip_text, _validate_replay_frames, build_data
+from holdlead.build import TEAM_FILE_LIMIT, _baron_film, _baron_headcounts, _compact_frames, _lead_slip_cells, _league_codes, _period_summary, _read_games, _slip_text, _validate_replay_frames, build_data
 from holdlead.feed import read_series
 from holdlead.sample import write_sample
 from holdlead.slips import lead_at
@@ -57,10 +57,12 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
         assert index["lessons"]["baron"]["headcounts"][headcount]["moments"] >= 10
         assert index["lessons"]["baron"]["headcounts"][headcount]["games"] >= 10
     assert index["lessons"]["baron"]["headcounts"]["4v5"]["opponent_takes"] >= 10
+    assert "opponent_barons" in index["lessons"]["baron"]["headcounts"]["4v5"]
     assert index["lessons"]["baron"]["headcounts"]["5v4"]["leader_takes"] >= 10
     assert index["teams"]
     expected_rows = {row["team"]: row for row in team_table(games)}
     assert all(team["games_led"] >= 5 for team in index["teams"])
+    assert all("opponent_barons" in team["baron_headcounts"]["4v5"] for team in index["teams"])
     assert [team["name"] for team in index["teams"]] == sorted(team["name"] for team in index["teams"])
 
     northgate = next(team for team in index["teams"] if team["name"] == "Northgate")
@@ -251,6 +253,61 @@ def test_slip_text_uses_singular_and_plural():
     )
 
 
+def test_baron_film_uses_latest_sample_and_names_the_team(monkeypatch):
+    monkeypatch.setattr(build_module, "replay_window", lambda *args, **kwargs: [])
+    game = {
+        "game_id": "baron-review",
+        "teams": {
+            "cloud9": {"name": "Cloud9 Kia"},
+            "flyquest": {"name": "FlyQuest"},
+        },
+        "winner": "cloud9",
+    }
+    moments = [
+        {"team": "cloud9", "headcount": "4v5", "outcome": "opponent", "game_id": "baron-review", "taken_at": 2116, "t": 2018, "lead": 3000},
+        {"team": "cloud9", "headcount": "4v5", "outcome": "opponent", "game_id": "baron-review", "taken_at": 2116, "t": 2048, "lead": 3000},
+    ]
+
+    film = _baron_film([game], moments, "cloud9")
+
+    assert len(film) == 1
+    assert film[0]["text"] == "FlyQuest took Baron at 35:16. At 34:08 Cloud9 Kia had four alive against five."
+
+
+def test_team_baron_summary_counts_distinct_takes_not_moments():
+    moments = [
+        {"headcount": "4v5", "game_id": "same-game", "taken_at": 1560, "outcome": "opponent"},
+        {"headcount": "4v5", "game_id": "same-game", "taken_at": 1560, "outcome": "opponent"},
+    ]
+
+    summary = _baron_headcounts(moments)["4v5"]
+
+    assert summary["moments"] == 2
+    assert summary["opponent_takes"] == 2
+    assert summary["opponent_barons"] == 1
+
+
+def test_slips_page_and_proof_copy_keep_scope_and_counts_clear():
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    core = (ROOT / "web" / "core.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    assert 'id="slip-kind-context"' in html
+    assert 'name: "Baron, one down"' in app
+    assert "In all leagues, teams lost" in app
+    assert "moments (${formatNumber(barons)} Barons). Watch" in core
+    assert "Held up: with one player down" in app
+    assert "Did not carry over" in app
+    assert "Did not hold up: how often a team lets leads slip" in app
+    assert "Could not check whether lost leads carried over between halves." in app
+    assert "Checked every 30 seconds while Baron was up and you were 2,000+ gold ahead" in app
+    assert 'content: "×"' in css and "transform: rotate(-45deg)" in css
+    assert ".slip-kind-strip { display: flex; flex-wrap: wrap;" in css
+    assert "Games by number of slips" in html
+    assert "proof-sample-note" in html and "All p values shown here are one-sided." in html
+
+
 def test_slip_text_describes_negative_lead_without_a_negative_number():
     assert _slip_text({
         "lead_before": 2332,
@@ -428,13 +485,13 @@ def test_slips_filter_and_responsive_layout_match_the_compact_replay_design():
     assert "white-space: nowrap" in css
     assert "#lead-start-value" in css or 'x="30" y="12"' in html
     assert "state.team.baron_headcounts" in app
-    assert "League share lost:" in app
+    assert 'id="slip-kind-context"' in html and "In all leagues, teams lost" in app
     assert ".lead-slip-cell small" in css and "font-size: 13px;" in css
     assert "max-width: none" in css
     assert 'id="proof-held-up-detail"' in html and 'id="proof-kinds"' in html
     assert ".proof-kind-table" in css and ".proof-summary" in css
     assert ".baron-headcount-number.they-take" in css and ".baron-headcount-number.you-take" in css
-    assert 'content: "×"' in css and "transform: rotate(-45deg)" not in css
+    assert 'content: "×"' in css and ".baron-player-mark.theirs.is-dead::after { transform: rotate(-45deg); }" in css
     assert "padding: 40px 28px 64px" in css
 
 
@@ -476,7 +533,7 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     mobile = css.split("@media (max-width: 560px) {", 1)[1].split("\n}", 1)[0]
     assert ".lesson-baron-picture { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));" in css
     assert "min-width: 880px" not in css and "overflow-x: clip" in css
-    assert ".slip-kind-strip { display: flex; flex-wrap: nowrap;" in css
+    assert ".slip-kind-strip { display: flex; flex-wrap: wrap;" in css
     assert ".baron-headcount-panel { display: flex; flex-direction: column;" in css
     assert "min-height: 220px" not in css and "max-height: 300px" not in css
     assert ".baron-headcount-number {" in css and "font-size: clamp(34px, 4vw, 52px);" in css

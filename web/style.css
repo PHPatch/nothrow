@@ -66,10 +66,11 @@ select { min-height: 46px; padding: 8px 36px 8px 12px; color: var(--ink); border
 .baron-headcount-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 12px; border: 1px solid var(--line); background: var(--paper); }
 .baron-headcount-marks { display: grid; gap: 5px; padding: 2px 0 3px; }
 .baron-mark-row { display: flex; gap: 5px; align-items: center; }
-.baron-player-mark { position: relative; display: block; width: 26px; height: 26px; flex: 0 0 auto; border: 1px solid #286c57; border-radius: 50%; background: #7caa98; }
+.baron-player-mark { --mark-size: 26px; position: relative; display: block; width: var(--mark-size); height: var(--mark-size); flex: 0 0 auto; border: 1px solid #286c57; border-radius: 50%; background: #7caa98; }
 .baron-player-mark.theirs { border-color: #a04937; border-radius: 0; background: #c97b66; transform: rotate(45deg) scale(0.82); }
 .baron-player-mark.is-dead { border-color: #64736a; background: transparent; }
-.baron-player-mark.is-dead::after { position: absolute; inset: -1px 0 0; color: #23312c; content: "×"; font-size: 22px; line-height: 24px; text-align: center; }
+.baron-player-mark.is-dead::after { position: absolute; inset: 0; display: grid; place-items: center; color: #23312c; content: "×"; font-size: calc(var(--mark-size) * 0.9); line-height: 1; }
+.baron-player-mark.theirs.is-dead::after { transform: rotate(-45deg); }
 .baron-headcount-title { margin: 0; font-size: 15px; line-height: 1.2; }
 .baron-headcount-number { margin: 1px 0 -7px; color: var(--accent); font-size: clamp(34px, 4vw, 52px); font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.06em; }
 .baron-headcount-number.they-take { color: #a04937; }
@@ -102,12 +103,13 @@ select { min-height: 46px; padding: 8px 36px 8px 12px; color: var(--ink); border
 .rate-sentence { margin: 12px 0 0; color: var(--muted); font-size: 19px; font-weight: 600; }
 .site-footer { max-width: 1360px; margin: 0 auto; padding: 18px 28px 26px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 
-.slip-kind-strip { display: flex; flex-wrap: nowrap; gap: 6px; margin: 10px 0 12px; overflow-x: auto; }
+.slip-kind-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
 .slip-kind-filter { display: flex; min-width: 0; flex: 1 0 auto; align-items: center; justify-content: center; gap: 6px; padding: 5px 8px; white-space: nowrap; }
 .slip-kind-filter strong, .slip-kind-filter span { display: block; min-width: 0; }
 .slip-kind-filter strong { font-size: 12px; }
 .slip-kind-filter span { color: var(--muted); font-size: 12px; line-height: 1.25; }
 .slip-kind-filter[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.slip-kind-context { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 
 .practice-sheet { max-width: 820px; min-width: 0; margin-top: 16px; overflow-wrap: anywhere; }
 .practice-print-button { margin: 20px 0 0; }
@@ -295,7 +297,7 @@ button:hover { border-color: var(--accent); }
   #lessons-headline { font-size: 34px; }
   .baron-headcount-panel { gap: 4px; padding: 8px 6px; }
   .baron-mark-row { gap: 3px; }
-  .baron-player-mark { width: 11px; height: 11px; }
+  .baron-player-mark { --mark-size: 11px; }
   .baron-headcount-title { font-size: 12px; }
   .baron-headcount-number { font-size: 34px; }
   .baron-headcount-meaning { font-size: 11px; }

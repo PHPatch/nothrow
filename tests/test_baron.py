@@ -82,6 +82,20 @@ def test_snapshot_reports_lead_alive_counts_and_first_forward_take():
     assert moment["outcome"] == "leader"
 
 
+def test_one_baron_covering_two_moments_counts_once_as_a_baron():
+    record = game(
+        length=1650,
+        events=[{"t": 1560, "kind": "baron", "team": RED}],
+        blue_alive=4,
+    )
+
+    summary = analyze_baron([record], bootstrap_resamples=20)["headcounts"]["4v5"]
+
+    assert summary["moments"] == 2
+    assert summary["opponent_takes"] == 2
+    assert summary["opponent_barons"] == 1
+
+
 def test_kill_event_changes_alive_count_until_a_later_live_position():
     record = game(length=1650, events=[{"t": 1510, "kind": "kill", "victim": "blue-0"}])
 
@@ -131,6 +145,7 @@ def test_headcount_summaries_and_game_clustered_adjustment():
 
     assert result["headcounts"]["4v5"]["moments"] > 0
     assert result["headcounts"]["4v5"]["games"] == 6
+    assert "opponent_barons" in result["headcounts"]["4v5"]
     assert result["headcounts"]["5v4"]["games"] == 12
     assert result["adjusted"]["resamples"] == 20
     assert result["adjusted"]["seed"] == 41

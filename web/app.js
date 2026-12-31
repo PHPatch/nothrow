@@ -35,7 +35,7 @@ const elements = {
   lessonScope: $("#lesson-scope"),
   lessonFilmAction: $("#lesson-film-action"), lessonTimeSentence: $("#lesson-time-sentence"),
   lessonTimeTable: $("#lesson-time-table"), lessonSlipSentence: $("#lesson-slip-sentence"), lessonSlipTable: $("#lesson-slip-table"),
-  slipKindStrip: $("#slip-kind-strip"),
+  slipKindStrip: $("#slip-kind-strip"), slipKindContext: $("#slip-kind-context"),
   summary: $("#team-summary"), rateSentence: $("#rate-sentence"),
   replayContext: $("#replay-context"), map: $("#game-map"), players: $("#map-players"), towers: $("#map-towers"), mapDescription: $("#map-player-summary"),
   playerList: $("#map-player-list"),
@@ -249,7 +249,15 @@ function renderSlipKindStrip() {
   elements.slipKindStrip.replaceChildren();
   const activeKind = state.kindFilter === "has-replay" ? "all" : state.kindFilter;
   const leagueOutcomes = state.index.league?.kind_outcomes || {};
-  const entries = [{ kind: "all", name: "All kinds", count: state.team.slips }];
+  const entries = [
+    { kind: "all", name: "All kinds", count: state.team.slips, context: "Choose a kind to see how often teams lost games with that kind of slip." },
+    {
+      kind: "baron-down",
+      name: "Baron, one down",
+      count: state.team.baron_headcounts?.["4v5"]?.opponent_barons || 0,
+      context: "Baron takes while one of your players was dead.",
+    },
+  ];
   for (const kind of LESSON_KINDS) {
     const outcome = leagueOutcomes[kind] || {};
     entries.push({
@@ -257,6 +265,7 @@ function renderSlipKindStrip() {
       name: slipKindLabel(kind),
       count: state.team.kinds?.[kind] || 0,
       lossShare: outcome.loss_share,
+      context: `In all leagues, teams lost ${rateText(outcome.loss_share)} of the games with this kind of slip.`,
     });
   }
   for (const item of entries) {
@@ -264,7 +273,7 @@ function renderSlipKindStrip() {
     button.type = "button";
     button.dataset.kind = item.kind;
     button.setAttribute("aria-pressed", String(activeKind === item.kind));
-    button.title = item.kind === "all" ? "Show every kind of slip" : `${item.name}: ${rateText(item.lossShare)} of league games with this kind were lost`;
+    button.title = item.kind === "all" ? "Show every kind of slip" : item.context;
     button.append(node("strong", "", item.name), node("span", "", number(item.count, 0)));
     button.addEventListener("click", () => {
       state.kindFilter = item.kind;
@@ -274,6 +283,7 @@ function renderSlipKindStrip() {
     });
     elements.slipKindStrip.append(button);
   }
+  elements.slipKindContext.textContent = entries.find((item) => item.kind === activeKind)?.context || "";
 }
 
 function proofPercent(value) {
@@ -341,9 +351,9 @@ const LESSON_KINDS = ["fight", "caught-objective", "objective", "caught", "map"]
 function renderBaronPicture(headcounts) {
   elements.lessonBaronPicture.replaceChildren();
   const panels = [
-    { key: "5v5", title: "All ten alive", rate: "opponent_rate", count: "opponent_takes", otherRate: "leader_rate", otherLabel: "You take it", meaning: "They take Baron" },
-    { key: "4v5", title: "One of yours is dead", rate: "opponent_rate", count: "opponent_takes", otherRate: "leader_rate", otherLabel: "You take it", meaning: "They take Baron" },
-    { key: "5v4", title: "One of theirs is dead", rate: "leader_rate", count: "leader_takes", otherRate: "opponent_rate", otherLabel: "They take it", meaning: "You take Baron" },
+    { key: "5v5", title: "All ten alive", rate: "opponent_rate", count: "opponent_takes", barons: "opponent_barons", otherRate: "leader_rate", otherLabel: "You take it", meaning: "They take Baron" },
+    { key: "4v5", title: "One of yours is dead", rate: "opponent_rate", count: "opponent_takes", barons: "opponent_barons", otherRate: "leader_rate", otherLabel: "You take it", meaning: "They take Baron" },
+    { key: "5v4", title: "One of theirs is dead", rate: "leader_rate", count: "leader_takes", barons: "leader_barons", otherRate: "opponent_rate", otherLabel: "They take it", meaning: "You take Baron" },
   ];
   for (const panel of panels) {
     const { key } = panel;
@@ -367,7 +377,7 @@ function renderBaronPicture(headcounts) {
       node("h2", "baron-headcount-title", panel.title),
       node("strong", `baron-headcount-number ${panel.meaning === "You take Baron" ? "you-take" : "they-take"}`, rateText(item[panel.rate])),
       node("span", "baron-headcount-meaning", panel.meaning),
-      node("p", "baron-headcount-detail", `${panel.otherLabel} ${rateText(item[panel.otherRate])}. ${number(item.moments, 0)} moments in ${number(item.games, 0)} games.`),
+      node("p", "baron-headcount-detail", `${panel.otherLabel} ${rateText(item[panel.otherRate])}. ${number(item.moments, 0)} moments in ${number(item.games, 0)} games (${number(item[panel.barons], 0)} Barons).`),
     );
     if (Number(item.moments) < 30) {
       card.append(node("small", "small-sample", "Small sample."));
@@ -386,7 +396,7 @@ function renderLessons() {
   const leagues = state.index.leagues || [];
   const leagueText = leagues.length > 1 ? `${leagues.slice(0, -1).join(", ")} and ${leagues.at(-1)}` : leagues[0] || "league labels unavailable";
   const seasonText = seasons.length > 1 ? `${seasons.slice(0, -1).join(", ")} and ${seasons.at(-1)}` : seasons[0] || "season years unavailable";
-  elements.lessonScope.textContent = `Baron up, you 2,000+ gold ahead, next 90 seconds. ${leagueText}, ${seasonText}.${state.index.invented ? " Invented sample data, not league-wide results." : ""}`;
+  elements.lessonScope.textContent = `Checked every 30 seconds while Baron was up and you were 2,000+ gold ahead: who took it in the next 90 seconds? ${leagueText}, ${seasonText}.${state.index.invented ? " Invented sample data, not league-wide results." : ""}`;
   renderBaronPicture(headcounts);
   elements.lessonFilmAction.replaceChildren();
   const film = state.detail?.baron_film || [];
@@ -592,24 +602,7 @@ function renderProof() {
   const overallRatioValue = adjustedHeadcount.ratio;
   const overallRatio = Number(overallRatioValue);
   const overallRatioAvailable = overallRatioValue !== null && overallRatioValue !== undefined && Number.isFinite(overallRatio);
-  const lossAverageValue = sensitivity.led_loss?.average;
-  const rateAverageValue = sensitivity.rate?.average;
-  const lossAverage = Number(lossAverageValue);
-  const rateAverage = Number(rateAverageValue);
-  const lossAverageAvailable = lossAverageValue !== null && lossAverageValue !== undefined && Number.isFinite(lossAverage);
-  const rateAverageAvailable = rateAverageValue !== null && rateAverageValue !== undefined && Number.isFinite(rateAverage);
-  const lossLabel = proofRangeLabel(sensitivity.led_loss);
   const rateLabel = proofRangeLabel(sensitivity.rate);
-  elements.proofAnswer.textContent = [
-    overallRatioAvailable
-      ? `Held up: One player down, the opponent took Baron ${overallRatio.toFixed(1)} times as often.`
-      : "Held up: The one-player-down Baron comparison could not be estimated.",
-    `${lossLabel}: The link between lost leads across halves averaged ${lossAverageAvailable ? lossAverage.toFixed(2) : "not available"}.`,
-    `${rateLabel}: The link between slip rates across halves averaged ${rateAverageAvailable ? rateAverage.toFixed(2) : "not available"}.`,
-  ].join("\n");
-  elements.proofSampleNote.textContent = teamCount
-    ? `${number(teamCount, 0)} teams qualify in the date split. ${teamRule} The dots show the date split; the histograms show random splits.`
-    : `There are not enough teams with led games in both halves. ${teamRule}`;
   const headcountSeasons = Object.entries(state.index.lessons?.baron?.by_season || {})
     .sort(([left], [right]) => Number(left) - Number(right));
   const headcountResults = headcountSeasons.map(([season, item]) => {
@@ -623,6 +616,37 @@ function renderProof() {
   const seasonRatios = headcountSeasons
     .filter(([, item]) => item.adjusted?.ratio !== null && item.adjusted?.ratio !== undefined && Number.isFinite(Number(item.adjusted.ratio)))
     .map(([season, item]) => `${Number(item.adjusted.ratio).toFixed(1)} times in ${season}`);
+  const lossLow = sensitivity.led_loss?.middle_95?.low;
+  const lossHigh = sensitivity.led_loss?.middle_95?.high;
+  const lossRangeAvailable = lossLow !== null && lossLow !== undefined && lossHigh !== null && lossHigh !== undefined
+    && Number.isFinite(Number(lossLow)) && Number.isFinite(Number(lossHigh));
+  const lossHeld = lossRangeAvailable && Number(lossLow) > 0;
+  const rateNotHeld = rateLabel === "Did not hold up";
+  const rateUnavailable = rateLabel === "Could not be judged";
+  const kindTested = (proof.kinds || []).some((item) => item.p !== null && item.p !== undefined);
+  const kindHeld = (proof.kinds || []).some((item) => item.p !== null && item.p !== undefined && Number(item.p) < 0.05);
+  elements.proofAnswer.textContent = [
+    overallRatioAvailable
+      ? `Held up: with one player down, the opponent took Baron ${overallRatio.toFixed(1)} times as often. ${headcountSeasons.length === 2 && seasonRatios.length === 2 ? "True in both seasons." : seasonRatios.length ? `Shown in ${seasonRatios.join(" and ")}.` : "Season checks were not available."}`
+      : "Could not check: the one-player-down Baron comparison was not available.",
+    lossHeld
+      ? "Held up in part: teams that lost more leads in one half of their matches did so in the other half too. Most of that is team strength."
+      : lossRangeAvailable
+        ? "Did not hold up: teams that lost more leads in one half did not reliably do so in the other half."
+        : "Could not check whether lost leads carried over between halves.",
+    rateNotHeld && kindTested && !kindHeld
+      ? "Did not hold up: how often a team lets leads slip, and how. It did not carry over."
+      : rateUnavailable && !kindTested
+        ? "Could not check whether slip frequency or kind carried over between halves."
+        : rateUnavailable && !kindHeld
+          ? "Could not check slip frequency; the tested slip kinds did not carry over."
+          : rateNotHeld && !kindTested && !kindHeld
+            ? "Slip frequency did not carry over; slip-kind checks were not available."
+            : "Mixed result: some slip measures carried over in these checks; see the results below.",
+  ].join("\n");
+  elements.proofSampleNote.textContent = teamCount
+    ? `${number(teamCount, 0)} teams qualify in the date split. ${teamRule} The dots show the date split; the histograms show random splits.`
+    : `There are not enough teams with led games in both halves. ${teamRule}`;
   elements.proofHeldUp.textContent = overallRatioAvailable
     ? `One player down, the opponent took Baron ${overallRatio.toFixed(1)} times as often. ${headcountSeasons.length === 2 && seasonRatios.length === 2 ? `It held in both seasons: ${seasonRatios.join(", ")}.` : seasonRatios.length ? `It held in ${seasonRatios.join(", ")}.` : "Season-level comparisons were not available."}`
     : "The head-count comparison could not be estimated for the seasons in this data.";
@@ -648,7 +672,7 @@ function renderProof() {
     const row = node("tr");
     row.append(
       node("th", "", proofKindName(item.kind)),
-      node("td", "", decision === "Yes" ? "Held up" : decision === "Not shown" ? "Not tested" : "Not shown"),
+      node("td", "", decision === "Yes" ? "Held up" : decision === "Not shown" ? "Not tested" : "Did not carry over"),
       node("td", "", Number.isFinite(Number(item.correlation)) ? Number(item.correlation).toFixed(2) : "not available"),
       node("td", "", item.p === null || item.p === undefined ? "not available" : Number(item.p).toFixed(3)),
     );
@@ -838,12 +862,12 @@ function renderSlipList(selectDefault = false) {
     state.currentTime = Number(state.selectedSlip?.frames?.[0]?.t) || 0;
     if (previousSlip !== state.selectedSlip) pause();
   }
-  const itemName = baronView ? "Baron moments" : "slips";
+  const itemName = baronView ? "Barons" : "slips";
   elements.count.textContent = `${number(Math.min(state.listLimit, visible.length), 0)} of ${number(slips.length, 0)} ${itemName}`;
   elements.list.replaceChildren();
   if (!visible.length) {
     elements.list.append(node("p", "no-slips", baronView
-      ? slips.length ? "No Baron moments match these filters." : "No Baron film was found for this team."
+      ? slips.length ? "No Barons match these filters." : "No Baron film was found for this team."
       : slips.length ? "No slips match these filters." : "No slips were found for this team."));
   } else {
     for (const slip of displayed) {
@@ -857,8 +881,6 @@ function renderSlipList(selectDefault = false) {
       const gameNumber = slip.game === null || slip.game === undefined ? "?" : number(slip.game, 0);
       const metadata = [slip.date || "Date not recorded", `Game ${gameNumber}`, `${titleCase(slip.side)} side`];
       if (slip.event) metadata.push(`${slip.event}${slip.stage ? `, ${slip.stage}` : ""}`);
-      const leagueShare = state.index.league?.kind_outcomes?.[slip.kind]?.loss_share;
-      if (leagueShare !== null && leagueShare !== undefined) metadata.push(`League share lost: ${rateText(leagueShare)}`);
       button.append(
         heading,
         node("p", "slip-meta", metadata.join(" · ")),

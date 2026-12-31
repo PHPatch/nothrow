@@ -160,7 +160,9 @@ def _empty_headcount():
         "moments": 0,
         "games": 0,
         "opponent_takes": 0,
+        "opponent_barons": 0,
         "leader_takes": 0,
+        "leader_barons": 0,
         "nobody": 0,
         "opponent_rate": 0,
         "leader_rate": 0,
@@ -174,6 +176,16 @@ def _headcount_summary(moments):
         summary = result[headcount]
         summary["moments"] = len(rows)
         summary["games"] = len({row["game_id"] for row in rows})
+        summary["opponent_barons"] = len({
+            (row["game_id"], row["taken_at"])
+            for row in rows
+            if row["outcome"] == "opponent"
+        })
+        summary["leader_barons"] = len({
+            (row["game_id"], row["taken_at"])
+            for row in rows
+            if row["outcome"] == "leader"
+        })
         for row in rows:
             key = {"opponent": "opponent_takes", "leader": "leader_takes", "nobody": "nobody"}[row["outcome"]]
             summary[key] += 1
