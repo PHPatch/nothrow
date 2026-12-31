@@ -75,6 +75,24 @@ select { min-height: 46px; padding: 8px 36px 8px 12px; color: var(--ink); border
 .period-count { font-variant-numeric: tabular-nums; }
 .period-rate { color: var(--muted); }
 
+.proof-page { max-width: 1040px; }
+.proof-page > .team-summary { margin-bottom: 14px; }
+.proof-note { color: var(--muted); }
+.proof-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; margin-top: 30px; }
+.proof-grid > section, .proof-section { min-width: 0; padding-top: 18px; border-top: 1px solid var(--line); }
+.proof-result { margin-bottom: 8px; font-weight: 650; }
+.proof-scatter { display: block; width: min(100%, 360px); height: auto; overflow: visible; }
+.proof-axis { fill: none; stroke: #829087; stroke-width: 1.5; }
+.proof-axis-label { fill: var(--muted); font-size: 13px; }
+.proof-point { fill: #286c57; stroke: #ffffff; stroke-width: 1.5; }
+.proof-point.picked { fill: #a76b00; stroke: #473000; stroke-width: 2; }
+.proof-point-ring { fill: none; stroke: #a76b00; stroke-width: 2; }
+.proof-section { margin-top: 30px; }
+.proof-list { display: grid; gap: 8px; padding-left: 24px; }
+.proof-buckets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.proof-bucket { display: grid; gap: 4px; padding-top: 9px; border-top: 3px solid var(--accent); }
+.proof-bucket span { color: var(--muted); font-size: 14px; }
+
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -193,6 +211,8 @@ button:hover { border-color: var(--accent); }
   .slip-entry-title { align-items: start; flex-direction: column; gap: 0; }
   .opponent-columns { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .period-row { grid-template-columns: 1fr; gap: 3px; }
+  .proof-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .proof-buckets { grid-template-columns: minmax(0, 1fr); }
 }
 
 @page { size: auto; margin: 0.45in; }

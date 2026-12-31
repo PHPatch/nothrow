@@ -26,6 +26,8 @@ def test_build_sample_index_and_replay_files(tmp_path):
 
     assert index["invented"] is True
     assert index["league"]["team"] == "league"
+    assert index["proof"]["shuffles"] == 10_000
+    assert len(index["proof"]["kinds"]) == 5
     assert index["teams"]
     expected_rows = {row["team"]: row for row in team_table(games)}
     assert all(team["games_led"] >= 5 for team in index["teams"])

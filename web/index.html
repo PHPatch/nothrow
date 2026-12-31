@@ -15,6 +15,7 @@
         <a id="slips-nav" href="#slips" aria-current="page">Slips</a>
         <a id="practice-nav" href="#practice">Practice</a>
         <a id="opponent-nav" href="#opponent">Next opponent</a>
+        <a id="proof-nav" href="#proof">Proof</a>
       </nav>
     </header>
 
@@ -175,6 +176,48 @@
         <section class="period-section" aria-labelledby="opponent-period-title">
           <h2 id="opponent-period-title">When the opponent's slips happen</h2>
           <div id="opponent-periods" class="opponent-periods"></div>
+        </section>
+      </section>
+
+      <section id="proof-page" class="page-view proof-page" aria-labelledby="page-title" hidden>
+        <p id="proof-answer" class="team-summary" aria-live="polite"></p>
+        <p id="proof-sample-note" class="proof-note"></p>
+        <div class="proof-grid">
+          <section aria-labelledby="proof-rate-title">
+            <h2 id="proof-rate-title">Does slip rate carry over?</h2>
+            <p id="proof-rate-answer" class="proof-result"></p>
+            <div id="proof-rate-chart"></div>
+          </section>
+          <section aria-labelledby="proof-loss-title">
+            <h2 id="proof-loss-title">Does the share of led games lost carry over?</h2>
+            <p id="proof-loss-answer" class="proof-result"></p>
+            <div id="proof-loss-chart"></div>
+          </section>
+        </div>
+        <section class="proof-section" aria-labelledby="proof-kinds-title">
+          <h2 id="proof-kinds-title">Does the kind of slip carry over?</h2>
+          <ul id="proof-kinds" class="proof-list"></ul>
+        </section>
+        <section class="proof-section" aria-labelledby="proof-practical-title">
+          <h2 id="proof-practical-title">A practical check for the coach</h2>
+          <p id="proof-practical"></p>
+        </section>
+        <section class="proof-section" aria-labelledby="proof-fairness-title">
+          <h2 id="proof-fairness-title">A fairness check</h2>
+          <p id="proof-fairness"></p>
+        </section>
+        <section class="proof-section" aria-labelledby="proof-buckets-title">
+          <h2 id="proof-buckets-title">Games by number of slips</h2>
+          <div id="proof-buckets" class="proof-buckets"></div>
+          <p class="proof-note">Part of this is built in, because a slip means losing gold.</p>
+        </section>
+        <section class="proof-section" aria-labelledby="proof-limits-title">
+          <h2 id="proof-limits-title">What this can't tell you</h2>
+          <ul class="proof-list">
+            <li>It shows what happened, not why.</li>
+            <li>Positions are known only when something was recorded.</li>
+            <li>One split of the data is one test.</li>
+          </ul>
         </section>
       </section>
     </main>

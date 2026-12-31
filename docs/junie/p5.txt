@@ -1,0 +1,14 @@
+Step 5: the proof, built to be able to fail. Read PLAN.md and holdlead/slips.py first. New file `holdlead/proof.py`, tests first, wired into build.py, plus a "Proof" page.
+
+1. Split each team's games by date into an earlier half and a later half. Keep whole series together. Teams need 15 or more led games in total and 5 or more in each half.
+2. Three questions, each answered by the correlation across teams between the halves, and a permutation test (10,000 shuffles, fixed seed; p = share of shuffles at least as high, with +1 on top and bottom):
+   a. Does the slip rate carry over?
+   b. Does the share of led games that were lost carry over?
+   c. Does each kind's share of slips carry over? One result per kind, five in all, so call one "yes" only if p is under 0.01.
+   For a and b, "yes" needs p under 0.05. Otherwise the page says "We could not show it". Never "no".
+3. A practical check for the coach: rank teams by slip rate in the earlier half; in the later half, compare the led-and-lost share of the third with the highest rate against the third with the lowest, with counts.
+4. A fairness check: teams that lose leads may just be weak teams. Repeat b after removing what each team's overall win share in the earlier half predicts (simple least squares on both halves), and report it the same way.
+5. Games by number of slips (0, 1, 2+) and share won, with the note: "Part of this is built in, because a slip means losing gold."
+6. Page "Proof": the plain answer first, then a small scatter of teams (earlier half across, later half up) for a and b with the picked team marked, the per-kind list, the practical check, and "What this can't tell you": it shows what happened, not why; positions are known only when something was recorded; one split of the data is one test.
+7. Tests: a constructed set where the rate carries over must say yes, a shuffled one must say "We could not show it", changing later games never changes the earlier half, series are never split, and the seed gives the same p twice.
+Run all tests. Don't commit.

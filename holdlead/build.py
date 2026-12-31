@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from .feed import read_series
+from .proof import analyze_proof
 from .sample import write_sample
 from .slips import LEAD_THRESHOLD, find_slips, lead_at, replay, team_table
 
@@ -215,6 +216,7 @@ def build_data(games, output_directory, minimum_games_led=10, replays=6, invente
     index = {
         "league": {**league, "periods": _period_summary(games)},
         "teams": [{**team, "periods": _period_summary(games, team["team"])} for team in teams],
+        "proof": analyze_proof(games),
         "invented": invented,
     }
     index_path = output / "index.json"

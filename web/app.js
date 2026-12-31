@@ -15,7 +15,7 @@ const $ = (selector) => document.querySelector(selector);
 const elements = {
   sampleNotice: $("#sample-notice"), error: $("#load-error"), picker: $("#team-picker"),
   pageTitle: $("#page-title"), slipsNav: $("#slips-nav"), practiceNav: $("#practice-nav"), opponentNav: $("#opponent-nav"),
-  slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"),
+  proofNav: $("#proof-nav"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"),
   summary: $("#team-summary"), rates: $("#rate-comparison"), buckets: $("#led-game-buckets"),
   replayContext: $("#replay-context"), map: $("#game-map"), players: $("#map-players"),
   replayEmpty: $("#replay-empty"), chartWrap: $("#lead-chart-wrap"), leadLine: $("#lead-line"),
@@ -29,6 +29,11 @@ const elements = {
   practiceKinds: $("#practice-kinds"), practiceNote: $("#practice-note"),
   opponentPicker: $("#opponent-picker"), opponentSummary: $("#opponent-summary"),
   opponentColumns: $("#opponent-columns"), opponentPeriods: $("#opponent-periods"),
+  proofAnswer: $("#proof-answer"), proofSampleNote: $("#proof-sample-note"),
+  proofRateAnswer: $("#proof-rate-answer"), proofRateChart: $("#proof-rate-chart"),
+  proofLossAnswer: $("#proof-loss-answer"), proofLossChart: $("#proof-loss-chart"),
+  proofKinds: $("#proof-kinds"), proofPractical: $("#proof-practical"),
+  proofFairness: $("#proof-fairness"), proofBuckets: $("#proof-buckets"),
 };
 
 const state = {
@@ -129,6 +134,7 @@ function renderPages() {
     slips: { title: "Slips", element: elements.slipsPage, nav: elements.slipsNav },
     practice: { title: "What to practice", element: elements.practicePage, nav: elements.practiceNav },
     opponent: { title: "Next opponent", element: elements.opponentPage, nav: elements.opponentNav },
+    proof: { title: "Proof", element: elements.proofPage, nav: elements.proofNav },
   };
   for (const [name, page] of Object.entries(pages)) {
     const active = name === state.page;
@@ -142,6 +148,118 @@ function renderPages() {
   elements.picker.value = state.team.team;
   renderPractice();
   renderOpponent();
+  renderProof();
+}
+
+function proofPercent(value) {
+  return value === null || value === undefined ? "not available" : `${number(Number(value) * 100, 0)}%`;
+}
+
+function proofResultText(question, teamCount) {
+  if (!question || question.p === null || question.p === undefined) {
+    const reason = teamCount ? `There was not enough variation to test across ${teamCount} teams.` : "There were not enough eligible teams to test this.";
+    return `${question?.answer || "We could not show it"}. ${reason}`;
+  }
+  const correlation = Number(question.correlation);
+  const r = Number.isFinite(correlation) ? correlation.toFixed(2) : "not available";
+  return `${question.answer}. Across ${teamCount} teams, correlation was ${r}; permutation p = ${Number(question.p).toFixed(4)}.`;
+}
+
+function proofKindName(kind) {
+  return titleCase(kind);
+}
+
+function renderProofScatter(container, question, title) {
+  container.replaceChildren();
+  const points = question?.points || [];
+  if (!points.length) {
+    container.append(node("p", "proof-note", "Not enough eligible teams to draw this chart."));
+    return;
+  }
+  const width = 320;
+  const height = 220;
+  const left = 42;
+  const top = 12;
+  const plotWidth = 258;
+  const plotHeight = 158;
+  const maximum = Math.max(0, ...points.flatMap((point) => [Number(point.earlier) || 0, Number(point.later) || 0])) || 1;
+  const svg = svgElement("svg", {
+    viewBox: `0 0 ${width} ${height}`,
+    class: "proof-scatter",
+    role: "img",
+    "aria-label": `${title}: earlier half across, later half up. The picked team is circled.`,
+  });
+  const axis = svgElement("path", {
+    d: `M ${left} ${top} V ${top + plotHeight} H ${left + plotWidth}`,
+    class: "proof-axis",
+  });
+  svg.append(axis);
+  const xLabel = svgElement("text", { x: left + plotWidth / 2, y: 207, class: "proof-axis-label", "text-anchor": "middle" });
+  xLabel.textContent = "Earlier half";
+  const yLabel = svgElement("text", {
+    x: 12,
+    y: top + plotHeight / 2,
+    class: "proof-axis-label",
+    "text-anchor": "middle",
+    transform: `rotate(-90 12 ${top + plotHeight / 2})`,
+  });
+  yLabel.textContent = "Later half";
+  svg.append(xLabel, yLabel);
+  for (const point of points) {
+    const selected = String(point.team) === String(state.team?.team);
+    const x = left + (Number(point.earlier) || 0) / maximum * plotWidth;
+    const y = top + plotHeight - (Number(point.later) || 0) / maximum * plotHeight;
+    if (selected) svg.append(svgElement("circle", { cx: x, cy: y, r: 8, class: "proof-point-ring" }));
+    const dot = svgElement("circle", { cx: x, cy: y, r: selected ? 4.5 : 3.5, class: `proof-point${selected ? " picked" : ""}` });
+    const label = svgElement("title");
+    label.textContent = `${point.name}: earlier ${number(point.earlier, 2)}, later ${number(point.later, 2)}${selected ? " (picked team)" : ""}`;
+    dot.append(label);
+    svg.append(dot);
+  }
+  container.append(svg, node("p", "proof-note", "The picked team is circled when it is in this test."));
+}
+
+function renderProof() {
+  if (!state.index || !state.team) return;
+  const proof = state.index.proof || {};
+  const teamCount = Number(proof.eligible_teams) || 0;
+  const rateAnswer = proof.rate?.answer || "We could not show it";
+  const lossAnswer = proof.led_loss?.answer || "We could not show it";
+  const statements = [
+    rateAnswer === "yes" ? "Slip rate carried over." : "We could not show that slip rate carries over.",
+    lossAnswer === "yes" ? "The share of led games lost carried over." : "We could not show that the share of led games lost carries over.",
+  ];
+  elements.proofAnswer.textContent = statements.join(" ");
+  elements.proofSampleNote.textContent = teamCount
+    ? `This split includes ${teamCount} teams with at least ${proof.minimum_led_games} led games overall and ${proof.minimum_half_led_games} in each half.`
+    : "There are not enough teams with led games in both halves to test carryover.";
+  elements.proofRateAnswer.textContent = proofResultText(proof.rate, teamCount);
+  elements.proofLossAnswer.textContent = proofResultText(proof.led_loss, teamCount);
+  renderProofScatter(elements.proofRateChart, proof.rate, "Slip rate");
+  renderProofScatter(elements.proofLossChart, proof.led_loss, "Share of led games lost");
+
+  elements.proofKinds.replaceChildren();
+  for (const item of proof.kinds || []) {
+    elements.proofKinds.append(node("li", "", `${proofKindName(item.kind)}: ${proofResultText(item, teamCount)}`));
+  }
+
+  const practical = proof.practical;
+  if (!practical?.available) {
+    elements.proofPractical.textContent = "There are not enough eligible teams to compare the highest-rate third with the lowest-rate third.";
+  } else {
+    const describe = (label, group) => `${label} (${group.team_names.join(", ")}) lost ${group.led_lost} of ${group.games_led} led games (${proofPercent(group.share)}).`;
+    elements.proofPractical.textContent = `${describe("Highest earlier slip-rate third", practical.high)} ${describe("Lowest earlier slip-rate third", practical.low)}`;
+  }
+
+  elements.proofFairness.textContent = `We removed the part predicted by each team's earlier overall win share using simple least squares on both halves. ${proofResultText(proof.fairness, teamCount)}`;
+
+  elements.proofBuckets.replaceChildren();
+  for (const item of proof.slip_buckets || []) {
+    const row = node("div", "proof-bucket");
+    const won = item.share_won === null ? "No led games in this group." : `${item.won} of ${item.games} won (${proofPercent(item.share_won)}).`;
+    row.append(node("strong", "", `${item.bucket} ${item.bucket === "1" ? "slip" : "slips"}`), node("span", "", won));
+    elements.proofBuckets.append(row);
+  }
 }
 
 const DRILLS = {

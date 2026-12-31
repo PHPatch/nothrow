@@ -141,6 +141,10 @@ test("addresses preserve page, team, opponent, and encoded ids", () => {
   assert.deepEqual(parseAddress("#practice/team%20north"), {
     page: "practice", team: "team north", opponent: null,
   });
+  assert.equal(addressFor("proof", "team north"), "#proof/team%20north");
+  assert.deepEqual(parseAddress("#proof/team%20north"), {
+    page: "proof", team: "team north", opponent: null,
+  });
 });
 
 test("default team prefers Cloud9 Kia when present", () => {
