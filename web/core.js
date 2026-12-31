@@ -87,7 +87,7 @@ export function separatePoints(points, minimumDistance = 48) {
   });
 }
 
-export function practiceRecommendation(slips) {
+export function practiceRecommendation(slips, kindOutcomes = {}) {
   const allSlips = slips || [];
   const totals = new Map();
   for (const slip of allSlips) {
@@ -97,17 +97,20 @@ export function practiceRecommendation(slips) {
     total.gold += Number(slip.lost) || 0;
     totals.set(kind, total);
   }
-  const kinds = [...totals.values()].sort((left, right) => {
+  const kinds = [...totals.values()].map((item) => ({
+    ...item,
+    games_lost: Number(kindOutcomes[item.kind]?.games_lost) || 0,
+  })).sort((left, right) => {
     const leftOrder = PRACTICE_KINDS.indexOf(left.kind);
     const rightOrder = PRACTICE_KINDS.indexOf(right.kind);
     return (leftOrder < 0 ? PRACTICE_KINDS.length : leftOrder)
       - (rightOrder < 0 ? PRACTICE_KINDS.length : rightOrder);
   });
-  if (allSlips.length < 5) return { enough: false, count: allSlips.length, kinds };
+  if (!kinds.length) return { enough: false, count: 0, kinds };
   const chosen = [...kinds].sort((left, right) => {
     const leftOrder = PRACTICE_KINDS.indexOf(left.kind);
     const rightOrder = PRACTICE_KINDS.indexOf(right.kind);
-    return right.gold - left.gold || right.count - left.count
+    return right.games_lost - left.games_lost || right.gold - left.gold
       || (leftOrder < 0 ? PRACTICE_KINDS.length : leftOrder)
       - (rightOrder < 0 ? PRACTICE_KINDS.length : rightOrder);
   })[0];
@@ -115,6 +118,7 @@ export function practiceRecommendation(slips) {
     enough: true,
     count: allSlips.length,
     ...chosen,
+    kinds,
     examples: allSlips
       .filter((slip) => (slip.kind || "unknown") === chosen.kind)
       .sort((left, right) => (Number(right.lost) || 0) - (Number(left.lost) || 0))
@@ -143,26 +147,31 @@ export function opponentSentence(opponent, league) {
   const opponentLed = Number(opponent?.games_led) || 0;
   const leagueLost = Number(league?.led_lost) || 0;
   const leagueLed = Number(league?.games_led) || 0;
-  const sentence = `If you fall behind ${name}, keep playing: it lost ${formatNumber(opponentLost)} of ${formatNumber(opponentLed)} games it led. League: ${formatNumber(leagueLost)} of ${formatNumber(leagueLed)}.`;
-  const opponentRate = Number(opponent?.rate) || 0;
-  const leagueRate = Number(league?.rate) || 0;
-  return opponentRate < leagueRate
-    ? `${sentence} A comeback is less likely than usual against ${name}.`
-    : sentence;
+  return `${name} led ${formatNumber(opponentLed)} ${opponentLed === 1 ? "game" : "games"} and lost ${formatNumber(opponentLost)}. League: ${formatNumber(leagueLost)} of ${formatNumber(leagueLed)}.`;
 }
 
-export function addressFor(page, teamId, opponentId = null) {
+export function addressFor(page, teamId, opponentId = null, slip = null) {
   const team = encodeURIComponent(String(teamId ?? ""));
-  if (page === "proof") return `#proof/${team}`;
+  let address;
+  if (page === "proof" || page === "lessons" || page === "practice") address = `#${page}/${team}`;
   if (page === "opponent") {
-    return `#opponent/${team}${opponentId === null ? "" : `/${encodeURIComponent(String(opponentId))}`}`;
+    address = `#opponent/${team}${opponentId === null ? "" : `/${encodeURIComponent(String(opponentId))}`}`;
   }
-  return `#${page === "practice" ? "practice" : "slips"}/${team}`;
+  if (page === "slips") address = `#slips/${team}`;
+  if (slip && page === "slips") {
+    const query = new URLSearchParams();
+    if (slip.kind) query.set("kind", slip.kind);
+    if (slip.gameId) query.set("game_id", slip.gameId);
+    if (slip.start !== undefined && slip.start !== null) query.set("start", slip.start);
+    if (query.toString()) address += `?${query}`;
+  }
+  return address || `#lessons/${team}`;
 }
 
 export function parseAddress(hash) {
-  const [pageName, ...parts] = String(hash || "").replace(/^#/, "").split("/");
-  const page = ["slips", "practice", "opponent", "proof"].includes(pageName) ? pageName : "slips";
+  const [path, queryText = ""] = String(hash || "").replace(/^#/, "").split("?", 2);
+  const [pageName, ...parts] = path.split("/");
+  const page = ["lessons", "slips", "practice", "opponent", "proof"].includes(pageName) ? pageName : "lessons";
   const decode = (value) => {
     try {
       return value ? decodeURIComponent(value) : null;
@@ -170,7 +179,16 @@ export function parseAddress(hash) {
       return null;
     }
   };
-  return { page, team: decode(parts[0]), opponent: page === "opponent" ? decode(parts[1]) : null };
+  const query = new URLSearchParams(queryText);
+  const start = Number(query.get("start"));
+  return {
+    page,
+    team: decode(parts[0]),
+    opponent: page === "opponent" ? decode(parts[1]) : null,
+    kind: query.get("kind"),
+    gameId: query.get("game_id"),
+    start: Number.isFinite(start) && query.has("start") ? start : null,
+  };
 }
 
 export function resolveAddress(hash, teams, currentTeamId = null) {
@@ -179,7 +197,7 @@ export function resolveAddress(hash, teams, currentTeamId = null) {
   const team = available.find((row) => String(row.team) === String(route.team))
     || available.find((row) => String(row.team) === String(currentTeamId))
     || defaultTeam(available);
-  if (!team) return { page: route.page, team: null, opponent: null, canonical: "#slips" };
+  if (!team) return { page: route.page, team: null, opponent: null, canonical: "#lessons" };
 
   const opponents = available.filter((row) => String(row.team) !== String(team.team));
   const opponent = route.page === "opponent"
@@ -189,7 +207,14 @@ export function resolveAddress(hash, teams, currentTeamId = null) {
     page: route.page,
     team,
     opponent,
-    canonical: addressFor(route.page, team.team, opponent?.team ?? null),
+    kind: route.kind,
+    gameId: route.gameId,
+    start: route.start,
+    canonical: addressFor(route.page, team.team, opponent?.team ?? null, {
+      kind: route.kind,
+      gameId: route.gameId,
+      start: route.start,
+    }),
   };
 }
 
@@ -272,17 +297,12 @@ export function summarySentence(team) {
   const led = Number(team?.games_led) || 0;
   const lost = Number(team?.led_lost) || 0;
   const slips = Number(team?.slips) || 0;
-  const minutes = Number(team?.lead_minutes) || 0;
 
   if (led === 0 && slips === 0) return `${name} did not lead any games. No leads slipped.`;
   const games = `${formatNumber(led)} ${led === 1 ? "game" : "games"}`;
   const outcome = `${name} led ${games} and lost ${formatNumber(lost)} of them.`;
   if (slips === 0) return `${outcome} No leads slipped.`;
-  if (minutes > 0) {
-    const interval = Math.max(1, Math.round(minutes / slips));
-    return `${outcome} A lead slipped once every ${formatNumber(interval)} ${interval === 1 ? "minute" : "minutes"}.`;
-  }
-  return `${outcome} ${formatNumber(slips)} ${slips === 1 ? "slip" : "slips"} recorded.`;
+  return outcome;
 }
 
 export function filterSlips(slips, kind = "all", lostGamesOnly = false) {

@@ -14,8 +14,20 @@ TEAMS = {
     "team-amber-vale": ("Amber Vale", ("Aven", "Bera", "Calo", "Deni", "Elo")),
     "team-pinecrest": ("Pinecrest", ("Fenn", "Garo", "Havi", "Iren", "Jori")),
     "team-westmere": ("Westmere", ("Kalen", "Lira", "Mori", "Nalo", "Oren")),
+    "team-silvermere": ("Silvermere", ("Pavo", "Rina", "Seli", "Taro", "Vima")),
+    "team-redwood": ("Redwood", ("Ari", "Bram", "Cira", "Daro", "Evi")),
 }
 CHAMPIONS = ("Aatrox", "Ahri", "Garen", "Jinx", "Thresh", "Lux", "Lee Sin", "Orianna", "Nami", "Senna")
+SAMPLE_SLIP_KINDS = ("fight", "caught-objective", "caught", "objective", "map")
+
+
+def _slip_scenario(series_number, game_number):
+    if (series_number + game_number) % 4 == 0:
+        return None, False
+    kind = SAMPLE_SLIP_KINDS[(series_number + game_number - 1) % len(SAMPLE_SLIP_KINDS)]
+    loss_chance = {"fight": 0.5, "caught-objective": 0.45, "caught": 0.28, "objective": 0.38, "map": 0.12}[kind]
+    roll = ((series_number * 37 + game_number * 19) % 100) / 100
+    return kind, roll < loss_chance
 
 
 def _event(event_id, event_type, actor=None, target=None, state=None, full=False):
@@ -30,38 +42,23 @@ def _event(event_id, event_type, actor=None, target=None, state=None, full=False
     }
 
 
-def _gold_lead(series_number, team_a, team_b, minute):
-    northgate_game = "team-northgate" in {team_a, team_b}
-    northgate_slips = series_number in {1, 2, 3, 4, 16, 17, 18, 19}
-    if northgate_game:
-        if northgate_slips:
-            if minute < 12:
-                lead = minute * 120
-            elif minute <= 18:
-                lead = 2400 + (minute - 12) * 200
-            elif minute == 19:
-                lead = 300
-            else:
-                lead = 300 - (minute - 19) * 520
-        else:
-            lead = max(0, (minute - 10) * 360)
-        return lead if team_a == "team-northgate" else -lead
-
-    if "team-harbor-five" in {team_a, team_b}:
-        lead = max(0, (minute - 10) * 360)
-        return lead if team_a == "team-harbor-five" else -lead
-
-    if series_number == 10:
-        if minute < 12:
-            lead = 0
-        elif minute < 19:
-            lead = 2400 + (minute - 12) * 160
-        elif minute == 19:
-            lead = 200
-        else:
-            lead = 200 - (minute - 19) * 500
-        return lead
-    return max(0, (minute - 10) * 320)
+def _gold_lead(series_number, team_a, team_b, minute, game_number=1):
+    leading_team = team_a if (series_number + game_number) % 2 == 0 else team_b
+    direction = 1 if leading_team == team_a else -1
+    kind, lost = _slip_scenario(series_number, game_number)
+    if minute < 12:
+        lead = minute * 120
+    elif minute <= 18:
+        lead = 2400 + (minute - 12) * 200
+    elif minute == 19:
+        lead = 300 if kind else 3600
+    elif kind and lost:
+        lead = 300 - (minute - 19) * 520
+    elif kind:
+        lead = 300 + (minute - 19) * 950
+    else:
+        lead = 3600 + (minute - 18) * 100
+    return direction * lead
 
 
 def _position(side, player_index, second):
@@ -96,7 +93,46 @@ def _actor(team_id, index=0):
     }
 
 
-def _extra_events(series_number, team_a, team_b, second, game_id):
+def _slip_events(series_number, game_number, team_a, team_b, second, game_id):
+    kind, _ = _slip_scenario(series_number, game_number)
+    if kind is None:
+        return []
+    leading_team = team_a if (series_number + game_number) % 2 == 0 else team_b
+    trailing_team = team_b if leading_team == team_a else team_a
+    leading_side = "blue" if leading_team == team_a else "red"
+    events = []
+    if second == 1080 and kind in {"fight", "caught-objective", "caught"}:
+        deaths = 3 if kind == "fight" else 1
+        for index in range(deaths):
+            victim_state = _player_state(leading_team, leading_side, index, second)
+            victim_state["game"] = {"position": victim_state["position"]}
+            events.append(
+                _event(
+                    f"{game_id}-slip-kill-{index + 1}",
+                    "player-killed-player",
+                    _actor(trailing_team, index),
+                    {"type": "player", "id": f"{leading_team}-player-{index + 1}", "state": victim_state},
+                )
+            )
+    if second == 1140:
+        if kind == "caught-objective":
+            events.append(_event(f"{game_id}-slip-dragon", "player-completed-slayDragon", _actor(trailing_team, 2)))
+        elif kind == "objective":
+            events.append(_event(f"{game_id}-slip-baron", "player-completed-slayBaron", _actor(trailing_team, 0)))
+        elif kind == "map":
+            lost_side = "blue" if leading_side == "blue" else "red"
+            events.append(
+                _event(
+                    f"{game_id}-slip-tower",
+                    "player-destroyed-tower",
+                    _actor(trailing_team, 3),
+                    {"type": "tower", "id": f"{lost_side}-turret-top-2"},
+                )
+            )
+    return events
+
+
+def _extra_events(series_number, game_number, team_a, team_b, second, game_id):
     minute = second // 60
     events = []
     if second == 840:
@@ -135,20 +171,19 @@ def _extra_events(series_number, team_a, team_b, second, game_id):
                 {"type": "tower", "id": f"{lost_side}-turret-top-1"},
             )
         )
-    if second == 1080:
-        events.append(_event(f"{game_id}-herald", "player-completed-slayRiftHerald", _actor(other, 1)))
     if second == 1320:
         events.append(_event(f"{game_id}-baron", "player-completed-slayBaron", _actor(taker, 0)))
     if second == 1680 and series_number % 2 == 0:
         events.append(_event(f"{game_id}-elder", "player-completed-slayElderDragon", _actor(taker, 4)))
     if second == 1500 and series_number % 3 == 0:
         events.append(_event(f"{game_id}-atakhan", "player-completed-slayRuinousAtakhan", _actor(other, 2)))
+    events.extend(_slip_events(series_number, game_number, team_a, team_b, second, game_id))
     return events
 
 
-def _game_events(series_number, team_a, team_b, duration_minutes, pause):
-    game_id = f"sample-game-{series_number:02d}"
-    start = datetime(2025, 4, 3, tzinfo=timezone.utc) + timedelta(days=series_number - 1)
+def _game_events(series_number, game_number, team_a, team_b, duration_minutes, pause):
+    game_id = f"sample-game-{series_number:02d}-{game_number}"
+    start = datetime(2025, 4, 3, tzinfo=timezone.utc) + timedelta(days=series_number - 1, hours=(game_number - 1) * 3)
     clocks = list(range(0, duration_minutes * 60 + 1, 60))
     if pause:
         pause_at = 900
@@ -160,7 +195,7 @@ def _game_events(series_number, team_a, team_b, duration_minutes, pause):
     for frame_index, second in enumerate(clocks):
         minute = second // 60
         base_gold = 6500 + second * 28
-        lead = _gold_lead(series_number, team_a, team_b, minute)
+        lead = _gold_lead(series_number, team_a, team_b, minute, game_number)
         blue_gold = base_gold + lead // 2
         red_gold = base_gold - lead // 2
         state_teams = []
@@ -179,7 +214,7 @@ def _game_events(series_number, team_a, team_b, duration_minutes, pause):
             "games": [
                 {
                     "id": game_id,
-                    "sequenceNumber": 1,
+                    "sequenceNumber": game_number,
                     "clock": {"currentSeconds": second},
                     "teams": state_teams,
                 }
@@ -194,7 +229,7 @@ def _game_events(series_number, team_a, team_b, duration_minutes, pause):
             )
         ]
         if frame_index == 0 or second != clocks[frame_index - 1]:
-            event_list.extend(_extra_events(series_number, team_a, team_b, second, game_id))
+            event_list.extend(_extra_events(series_number, game_number, team_a, team_b, second, game_id))
         envelope = {
             "occurredAt": (start + timedelta(seconds=wall_seconds)).isoformat().replace("+00:00", "Z"),
             "seriesId": f"sample-series-{series_number:02d}",
@@ -205,7 +240,7 @@ def _game_events(series_number, team_a, team_b, duration_minutes, pause):
         wall_seconds += 60
 
     final_minute = duration_minutes
-    final_lead = _gold_lead(series_number, team_a, team_b, final_minute)
+    final_lead = _gold_lead(series_number, team_a, team_b, final_minute, game_number)
     winner = team_a if final_lead >= 0 else team_b
     envelopes.append(
         {
@@ -215,15 +250,6 @@ def _game_events(series_number, team_a, team_b, duration_minutes, pause):
             "events": [_event(f"{game_id}-winner", "team-won-game", {"type": "team", "id": winner}, {"type": "game", "id": game_id})],
         }
     )
-    if series_number == 24:
-        envelopes.append(
-            {
-                "occurredAt": (start + timedelta(seconds=wall_seconds + 60)).isoformat().replace("+00:00", "Z"),
-                "seriesId": f"sample-series-{series_number:02d}",
-                "sequenceNumber": len(envelopes) + 1,
-                "events": [_event(f"{game_id}-invalid", "grid-invalidated-series")],
-            }
-        )
     return envelopes
 
 
@@ -233,12 +259,21 @@ def write_sample(folder):
     destination.mkdir(parents=True, exist_ok=True)
     randomizer = random.Random(SEED)
     pairs = list(combinations(TEAMS, 2))
+    assignments = pairs * 2 + [
+        ("team-northgate", "team-harbor-five"),
+        ("team-stonefield", "team-amber-vale"),
+        ("team-pinecrest", "team-westmere"),
+        ("team-silvermere", "team-redwood"),
+    ]
     series_rows = []
 
-    for series_number in range(1, 25):
-        team_a, team_b = pairs[(series_number - 1) % len(pairs)]
-        duration = randomizer.randint(25, 38)
-        envelopes = _game_events(series_number, team_a, team_b, duration, pause=series_number == 6)
+    for series_number, (team_a, team_b) in enumerate(assignments, 1):
+        envelopes = []
+        for game_number in (1, 2):
+            duration = randomizer.randint(23, 28)
+            envelopes.extend(
+                _game_events(series_number, game_number, team_a, team_b, duration, pause=series_number == 6 and game_number == 1)
+            )
         filename = f"events_sample-{series_number:02d}_grid.jsonl"
         path = destination / filename
         with path.open("w", encoding="utf-8", newline="\n") as output:

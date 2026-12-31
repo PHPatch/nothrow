@@ -270,7 +270,7 @@ def test_tower_uses_taking_team_and_secondary_dragon_events_are_ignored(tmp_path
     ]
 
 
-def test_sample_is_deterministic_and_has_twenty_four_series(tmp_path):
+def test_sample_is_deterministic_and_has_sixty_series_for_eight_teams(tmp_path):
     first = tmp_path / "first"
     second = tmp_path / "second"
 
@@ -279,11 +279,11 @@ def test_sample_is_deterministic_and_has_twenty_four_series(tmp_path):
 
     first_files = sorted(first.glob("*.jsonl"))
     second_files = sorted(second.glob("*.jsonl"))
-    assert len(first_files) == len(second_files) == 24
+    assert len(first_files) == len(second_files) == 60
     assert [path.read_bytes() for path in first_files] == [path.read_bytes() for path in second_files]
     series_records = [game for path in first_files for game in read_series(path)]
-    assert len(series_records) == 23
-    assert all(1500 <= game["length"] <= 2280 for game in series_records)
+    assert len(series_records) == 120
+    assert all(1380 <= game["length"] <= 1680 for game in series_records)
     assert {team_info["name"] for game in series_records for team_info in game["teams"].values()} == {
         "Northgate",
         "Harbor Five",
@@ -291,17 +291,24 @@ def test_sample_is_deterministic_and_has_twenty_four_series(tmp_path):
         "Amber Vale",
         "Pinecrest",
         "Westmere",
+        "Silvermere",
+        "Redwood",
     }
     assert all(len(game["players"]) == 10 for game in series_records)
-    northgate_slips = sum(_has_slip(game, "team-northgate") for game in series_records if "team-northgate" in game["teams"])
-    harbor_slips = sum(_has_slip(game, "team-harbor-five") for game in series_records if "team-harbor-five" in game["teams"])
-    assert northgate_slips >= 7
-    assert harbor_slips == 0
+    lead_counts = {
+        team_id: sum(_has_slip(game, team_id) for game in series_records if team_id in game["teams"])
+        for team_id in {team for game in series_records for team in game["teams"]}
+    }
+    assert all(count >= 5 for count in lead_counts.values())
     dead_players = {row[1] for game in series_records for row in game["pos"] if not row[4]}
     assert dead_players
     assert any(row[1] in dead_players and row[4] for game in series_records for row in game["pos"])
     paused = [json.loads(line) for line in (first / "events_sample-06_grid.jsonl").read_text().splitlines()]
-    clock_values = [event["seriesState"]["games"][0]["clock"]["currentSeconds"] for row in paused for event in row["events"] if event["seriesState"]]
+    clock_values = [
+        event["seriesState"]["games"][0]["clock"]["currentSeconds"]
+        for row in paused for event in row["events"]
+        if event["seriesState"] and event["seriesState"]["games"][0]["id"] == "sample-game-06-1"
+    ]
     assert clock_values.count(900) == 3
 
 

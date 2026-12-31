@@ -177,8 +177,7 @@ def _practical_check(teams):
         led = sum(team["later"]["games_led"] for team in group)
         lost = sum(team["later"]["led_lost"] for team in group)
         return {
-            "teams": [team["team"] for team in group],
-            "team_names": [team["name"] for team in group],
+            "team_count": len(group),
             "games_led": led,
             "led_lost": lost,
             "share": lost / led if led else None,

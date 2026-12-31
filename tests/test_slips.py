@@ -119,18 +119,18 @@ def test_lead_minutes_counts_threshold_time_and_never_leading_team_has_zero():
     assert lead_minutes(record, RED) == 0
 
 
-def test_team_table_uses_invented_sample_and_leave_one_team_out_rate(tmp_path):
+def test_team_table_summarizes_invented_sample_by_team_and_kind(tmp_path):
     write_sample(tmp_path)
     games = [record for path in sorted(tmp_path.glob("*.jsonl")) for record in read_series(path)]
 
     rows = team_table(games)
     by_team = {row["team"]: row for row in rows}
 
-    assert by_team["team-northgate"]["rate"] > by_team["team-northgate"]["league_without_team"]["rate"]
-    assert by_team["team-harbor-five"]["rate"] < by_team["team-harbor-five"]["league_without_team"]["rate"]
     assert by_team["team-northgate"]["games_led"] > 0
     assert by_team["team-harbor-five"]["games_led"] > 0
     assert by_team["team-northgate"]["kinds"].keys() == {"fight", "caught-objective", "caught", "objective", "map"}
+    assert by_team["team-northgate"]["kind_outcomes"]["fight"]["games"] > 0
+    assert by_team["team-northgate"]["kind_outcomes"]["fight"]["games_lost"] <= by_team["team-northgate"]["kind_outcomes"]["fight"]["games"]
     assert by_team["league"]["games"] == sum(row["games"] for team_id, row in by_team.items() if team_id != "league")
 
 
@@ -152,6 +152,33 @@ def test_team_table_buckets_led_games_by_slips_and_outcome():
     assert row["led_games_by_slips"] == {
         "won": {"0": 1, "1": 0, "2+": 1},
         "lost": {"0": 0, "1": 1, "2+": 0},
+    }
+
+
+def test_team_table_counts_kind_games_once_and_tracks_losses(monkeypatch):
+    import holdlead.slips as slip_module
+
+    games = [
+        game([], winner=RED),
+        game([], winner=BLUE),
+    ]
+    slip_results = {
+        id(games[0]): [
+            {"kind": "fight", "lost": 2000},
+            {"kind": "fight", "lost": 1500},
+            {"kind": "caught", "lost": 1800},
+        ],
+        id(games[1]): [{"kind": "fight", "lost": 1700}],
+    }
+    monkeypatch.setattr(slip_module, "find_slips", lambda record, team: slip_results[id(record)] if team == BLUE else [])
+
+    row = next(item for item in team_table(games) if item["team"] == BLUE)
+
+    assert row["kind_outcomes"]["fight"] == {
+        "slips": 3, "games": 2, "games_lost": 1, "loss_share": 0.5,
+    }
+    assert row["kind_outcomes"]["caught"] == {
+        "slips": 1, "games": 1, "games_lost": 1, "loss_share": 1.0,
     }
 
 

@@ -11,7 +11,7 @@ For League of Legends coaches. It finds the moments when a team was ahead and le
 - Plain words. A coach should get the point in ten seconds.
 - Every percentage shows its counts. Small samples say so.
 - Say what the data can't show: only what happened, not why.
-- We tested whether a team keeps losing leads the same way. Mostly it does not, so never write "this team always". What does carry over is how often a team loses leads.
+- Treat this as film review and league-wide lessons, never a forecast of what a team will do next.
 - No Riot art, logos or icons. The map is our own drawing.
 - Match data is never committed.
 
@@ -29,3 +29,8 @@ Event: `{"id", "type", "actor": {"type","id","state"}, "action", "target": {"typ
 - Map bounds are x 300 to 16000, y 200 to 16000. Blue base is bottom left, red base top right. y grows upward.
 - Baron pit about (4936, 10388). Dragon pit about (9866, 4414).
 - Real files are `lol/events_<seriesId>_grid.jsonl.zst`, with `lol/series.csv` (series_id,event,stage,scheduled_start,teams,file).
+
+## What the real matches taught us
+- Across 36 teams, slip rate did not carry over (correlation 0.03). The share of led games lost did (0.42, p = 0.007), but not after removing team strength (0.16, p = 0.17). No slip kind carried over.
+- Across 1,260 slips: lost fight, 50% of games lost; caught before an objective, 45%; gave up an objective, 38%; caught elsewhere, 28%; map only, 12%.
+- Use these as league-wide coaching lessons and film review, not a team forecast.

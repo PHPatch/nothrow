@@ -1,8 +1,9 @@
 import json
 import subprocess
+import time
 from pathlib import Path
 
-from holdlead.build import TEAM_FILE_LIMIT, _slip_text, build_data
+from holdlead.build import TEAM_FILE_LIMIT, _lesson_headline, _slip_text, build_data
 from holdlead.feed import read_series
 from holdlead.sample import write_sample
 from holdlead.slips import lead_at
@@ -31,13 +32,12 @@ def test_build_sample_index_and_replay_files(tmp_path):
     assert index["teams"]
     expected_rows = {row["team"]: row for row in team_table(games)}
     assert all(team["games_led"] >= 5 for team in index["teams"])
-    assert [team["rank"] for team in index["teams"]] == list(range(1, len(index["teams"]) + 1))
-    assert [team["rate"] for team in index["teams"]] == sorted(team["rate"] for team in index["teams"])
+    assert [team["name"] for team in index["teams"]] == sorted(team["name"] for team in index["teams"])
 
     northgate = next(team for team in index["teams"] if team["name"] == "Northgate")
-    assert (northgate["games_led"], northgate["slips"], northgate["rate"]) == (10, 8, 1.0)
+    assert northgate["games_led"] >= 5
     northgate_data = json.loads((output / northgate["file"]).read_text(encoding="utf-8"))
-    assert len(northgate_data["slips"]) == 8
+    assert len(northgate_data["slips"]) == northgate["slips"]
 
     for team in index["teams"]:
         assert team["last_game"] == max(
@@ -59,6 +59,54 @@ def test_build_sample_index_and_replay_files(tmp_path):
             assert slip["text"].endswith(".")
             if "frames" in slip:
                 assert slip["frames"]
+
+
+def test_lesson_headline_uses_significant_two_proportion_comparison():
+    outcomes = {
+        "fight": {"slips": 250, "games": 200, "games_lost": 80, "loss_share": 0.4},
+        "caught-objective": {"slips": 300, "games": 100, "games_lost": 45, "loss_share": 0.45},
+        "caught": {"slips": 250, "games": 100, "games_lost": 28, "loss_share": 0.28},
+        "objective": {"slips": 250, "games": 100, "games_lost": 38, "loss_share": 0.38},
+        "map": {"slips": 210, "games": 100, "games_lost": 12, "loss_share": 0.12},
+    }
+
+    headline = _lesson_headline(outcomes)
+
+    assert headline["special"] is True
+    assert headline["p"] < 0.05
+    assert "caught there costs the game 45% of the time" in headline["text"]
+    assert "Caught anywhere else: 28%." in headline["text"]
+
+
+def test_lesson_headline_falls_back_to_highest_share_when_difference_is_not_significant():
+    outcomes = {
+        "fight": {"slips": 10, "games": 10, "games_lost": 2, "loss_share": 0.2},
+        "caught-objective": {"slips": 10, "games": 10, "games_lost": 3, "loss_share": 0.3},
+        "caught": {"slips": 10, "games": 10, "games_lost": 4, "loss_share": 0.4},
+        "objective": {"slips": 10, "games": 10, "games_lost": 1, "loss_share": 0.1},
+        "map": {"slips": 10, "games": 10, "games_lost": 0, "loss_share": 0},
+    }
+
+    headline = _lesson_headline(outcomes)
+
+    assert headline["special"] is False
+    assert headline["kind"] == "caught"
+    assert "Caught elsewhere" in headline["text"]
+    assert headline["p"] >= 0.05
+
+
+def test_sample_has_eight_teams_sixty_series_and_stays_under_one_megabyte(tmp_path):
+    started = time.monotonic()
+    games = _sample_games(tmp_path)
+    index = build_data(games, tmp_path / "web" / "sample", minimum_games_led=5, invented=True)
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 10
+    assert len(games) == 120
+    assert len(index["teams"]) == 8
+    assert index["proof"]["eligible_teams"] == 8
+    assert len(list((tmp_path / "feeds").glob("events_*.jsonl"))) == 60
+    assert sum(path.stat().st_size for path in (tmp_path / "web" / "sample").iterdir()) < 1_000_000
 
 
 def test_build_empty_slip_team_and_zero_replays(tmp_path):
@@ -177,6 +225,14 @@ def test_core_javascript_node_tests():
     )
 
 
+def test_web_app_javascript_syntax():
+    subprocess.run(
+        ["node", "--check", "web/app.js"],
+        cwd=ROOT,
+        check=True,
+    )
+
+
 def test_web_shell_has_loading_error_and_accessible_replay_states():
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
@@ -192,10 +248,15 @@ def test_web_shell_has_loading_error_and_accessible_replay_states():
 
 def test_target_mobile_breakpoints_stack_overview_and_navigation():
     css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
 
-    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);" in css
+    assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in css
     tablet = css.split("@media (max-width: 900px) {", 1)[1].split("\n}", 1)[0]
     mobile = css.split("@media (max-width: 560px) {", 1)[1].split("\n}", 1)[0]
-    assert ".overview-grid { grid-template-columns: minmax(0, 1fr); }" in tablet
+    assert ".lesson-card { grid-template-columns: minmax(140px, 0.8fr)" in tablet
+    assert ".lesson-card { grid-template-columns: minmax(0, 1fr);" in mobile
     assert ".site-header { min-height: 64px; flex-wrap: wrap;" in mobile
     assert ".site-header nav { flex: 1 0 100%; justify-content: space-between;" in mobile
+    assert 'id="lessons-nav" href="#lessons" aria-current="page">Lessons' in html
+    assert 'id="opponent-slips"' in html
+    assert "See ${state.team.name}'s" in (ROOT / "web" / "app.js").read_text(encoding="utf-8")

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f7f3">
-    <title>Slips — Hold the Lead</title>
+    <title>Lessons — Hold the Lead</title>
     <link rel="stylesheet" href="style.css">
     <script type="module" src="app.js"></script>
   </head>
@@ -12,7 +12,8 @@
     <header class="site-header">
       <a class="wordmark" href="./" aria-label="Hold the Lead home">Hold the Lead</a>
       <nav aria-label="Main navigation">
-        <a id="slips-nav" href="#slips" aria-current="page">Slips</a>
+        <a id="lessons-nav" href="#lessons" aria-current="page">Lessons</a>
+        <a id="slips-nav" href="#slips">Slips</a>
         <a id="practice-nav" href="#practice">Practice</a>
         <a id="opponent-nav" href="#opponent">Next opponent</a>
         <a id="proof-nav" href="#proof">Proof</a>
@@ -26,7 +27,7 @@
 
       <div class="page-heading">
         <div>
-          <h1 id="page-title">Slips</h1>
+          <h1 id="page-title">Lessons</h1>
         </div>
         <label class="team-picker" for="team-picker">
           <span>Choose a team</span>
@@ -34,22 +35,23 @@
         </label>
       </div>
 
-      <div id="slips-page" class="page-view">
+      <section id="lessons-page" class="page-view lessons-page" aria-labelledby="page-title">
+        <p id="lessons-headline" class="team-summary" aria-live="polite"></p>
+        <div id="lesson-kinds" class="lesson-kinds"></div>
+        <p class="lessons-note">League-wide, 2025 and 2026. A slip already means lost gold, so compare the kinds with each other, not with winning.</p>
+        <section class="lesson-bucket-section" aria-labelledby="lesson-bucket-title">
+          <h2 id="lesson-bucket-title">Led games by number of slips</h2>
+          <div id="lessons-buckets" class="bucket-row"></div>
+        </section>
+      </section>
+
+      <div id="slips-page" class="page-view" hidden>
       <section class="overview" aria-labelledby="overview-title">
         <h2 id="overview-title" class="visually-hidden">Team overview</h2>
 
         <p id="team-summary" class="team-summary" aria-live="polite"></p>
 
-        <div class="overview-grid">
-          <section aria-labelledby="rate-title">
-            <h2 id="rate-title">Slips per 10 minutes of lead time</h2>
-            <div id="rate-comparison" class="rate-comparison"></div>
-          </section>
-          <section aria-labelledby="led-games-title">
-            <h2 id="led-games-title">How led games ended</h2>
-            <div id="led-game-buckets" class="bucket-row"></div>
-          </section>
-        </div>
+        <p id="rate-sentence" class="rate-sentence"></p>
       </section>
 
       <div class="workbench">
@@ -166,11 +168,11 @@
           <select id="opponent-picker" aria-label="Choose an opponent"></select>
         </div>
         <p id="opponent-summary" class="team-summary"></p>
-        <div id="opponent-columns" class="opponent-columns"></div>
-        <section class="period-section" aria-labelledby="opponent-period-title">
-          <h2 id="opponent-period-title">When the opponent's slips happen</h2>
-          <div id="opponent-periods" class="opponent-periods"></div>
+        <section class="opponent-watch" aria-labelledby="opponent-watch-title">
+          <h2 id="opponent-watch-title">Watch how they lost leads</h2>
+          <div id="opponent-slips" class="opponent-slips"></div>
         </section>
+        <p class="proof-note">This is film to watch, not a forecast. In our test, how often a team slips did not carry over to later matches.</p>
       </section>
 
       <section id="proof-page" class="page-view proof-page" aria-labelledby="page-title" hidden>
@@ -180,11 +182,13 @@
           <section aria-labelledby="proof-rate-title">
             <h2 id="proof-rate-title">Does slip rate carry over?</h2>
             <p id="proof-rate-answer" class="proof-result"></p>
+            <small id="proof-rate-stats" class="proof-note"></small>
             <div id="proof-rate-chart"></div>
           </section>
           <section aria-labelledby="proof-loss-title">
             <h2 id="proof-loss-title">Does the share of led games lost carry over?</h2>
             <p id="proof-loss-answer" class="proof-result"></p>
+            <small id="proof-loss-stats" class="proof-note"></small>
             <div id="proof-loss-chart"></div>
           </section>
         </div>
@@ -198,7 +202,8 @@
         </section>
         <section class="proof-section" aria-labelledby="proof-fairness-title">
           <h2 id="proof-fairness-title">A fairness check</h2>
-          <p id="proof-fairness"></p>
+          <p id="proof-fairness" class="proof-result"></p>
+          <small id="proof-fairness-stats" class="proof-note"></small>
         </section>
         <section class="proof-section" aria-labelledby="proof-buckets-title">
           <h2 id="proof-buckets-title">Games by number of slips</h2>

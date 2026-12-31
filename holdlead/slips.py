@@ -176,18 +176,27 @@ def _team_game_summary(entries):
     for game, team in entries:
         minutes = lead_minutes(game, team)
         slips = find_slips(game, team)
+        won = game.get("winner") is not None and str(game.get("winner")) == str(team)
         result["lead_minutes"] += minutes
         result["slips"] += len(slips)
+        kinds_in_game = set()
         for slip in slips:
             result["kinds"][slip["kind"]] += 1
+            result["kind_outcomes"][slip["kind"]]["slips"] += 1
+            kinds_in_game.add(slip["kind"])
+        for kind in kinds_in_game:
+            result["kind_outcomes"][kind]["games"] += 1
+            result["kind_outcomes"][kind]["games_lost"] += int(not won)
         if minutes >= 1:
             result["games_led"] += 1
-            won = game.get("winner") is not None and str(game.get("winner")) == str(team)
             outcome = "won" if won else "lost"
             if not won:
                 result["led_lost"] += 1
             bucket = "0" if len(slips) == 0 else "1" if len(slips) == 1 else "2+"
             result["led_games_by_slips"][outcome][bucket] += 1
+    for kind in SLIP_KINDS:
+        outcomes = result["kind_outcomes"][kind]
+        outcomes["loss_share"] = outcomes["games_lost"] / outcomes["games"] if outcomes["games"] else 0
     if result["lead_minutes"]:
         result["rate"] = result["slips"] * 10 / result["lead_minutes"]
     return result
@@ -202,6 +211,10 @@ def _empty_summary():
         "slips": 0,
         "rate": 0,
         "kinds": {kind: 0 for kind in SLIP_KINDS},
+        "kind_outcomes": {
+            kind: {"slips": 0, "games": 0, "games_lost": 0, "loss_share": 0}
+            for kind in SLIP_KINDS
+        },
         "led_games_by_slips": {
             "won": {"0": 0, "1": 0, "2+": 0},
             "lost": {"0": 0, "1": 0, "2+": 0},
@@ -216,16 +229,21 @@ def _combine_summaries(summaries):
             result[key] += summary[key]
         for kind in SLIP_KINDS:
             result["kinds"][kind] += summary["kinds"][kind]
+            for key in ("slips", "games", "games_lost"):
+                result["kind_outcomes"][kind][key] += summary["kind_outcomes"][kind][key]
         for outcome in ("won", "lost"):
             for bucket in ("0", "1", "2+"):
                 result["led_games_by_slips"][outcome][bucket] += summary["led_games_by_slips"][outcome][bucket]
     if result["lead_minutes"]:
         result["rate"] = result["slips"] * 10 / result["lead_minutes"]
+    for kind in SLIP_KINDS:
+        outcomes = result["kind_outcomes"][kind]
+        outcomes["loss_share"] = outcomes["games_lost"] / outcomes["games"] if outcomes["games"] else 0
     return result
 
 
 def team_table(games):
-    """Summarize lead and slip rates for every team and for the league."""
+    """Summarize leads, slips, and slip-kind outcomes for every team and the league."""
     grouped = {}
     names = {}
     for game in games:

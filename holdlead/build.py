@@ -1,5 +1,6 @@
 import argparse
 import json
+import math
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
@@ -7,7 +8,7 @@ from urllib.parse import quote
 from .feed import read_series
 from .proof import analyze_proof
 from .sample import write_sample
-from .slips import LEAD_THRESHOLD, find_slips, lead_at, replay, team_table
+from .slips import LEAD_THRESHOLD, SLIP_KINDS, find_slips, lead_at, replay, team_table
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -79,6 +80,62 @@ def _slip_text(slip):
 
 def _team_file_name(team_id):
     return f"team-{quote(str(team_id), safe='-_.')}.json"
+
+
+def _two_proportion_p(first_lost, first_games, second_lost, second_games):
+    if not first_games or not second_games:
+        return 1.0
+    pooled = (first_lost + second_lost) / (first_games + second_games)
+    standard_error = math.sqrt(pooled * (1 - pooled) * (1 / first_games + 1 / second_games))
+    if not standard_error:
+        return 1.0
+    z_score = (first_lost / first_games - second_lost / second_games) / standard_error
+    return math.erfc(abs(z_score) / math.sqrt(2))
+
+
+def _lesson_headline(kind_outcomes):
+    objective = kind_outcomes.get("caught-objective", {})
+    caught = kind_outcomes.get("caught", {})
+    p_value = _two_proportion_p(
+        objective.get("games_lost", 0), objective.get("games", 0),
+        caught.get("games_lost", 0), caught.get("games", 0),
+    )
+    if (
+        objective.get("games", 0)
+        and caught.get("games", 0)
+        and objective.get("loss_share", 0) > caught.get("loss_share", 0)
+        and p_value < 0.05
+    ):
+        text = (
+            "Ahead, and about to fight for Baron or dragon? One player caught there costs the game "
+            f"{objective['loss_share']:.0%} of the time. Caught anywhere else: {caught['loss_share']:.0%}."
+        )
+        return {"special": True, "kind": "caught-objective", "p": p_value, "text": text}
+
+    available = [
+        (kind, kind_outcomes.get(kind, {}))
+        for kind in SLIP_KINDS
+        if kind_outcomes.get(kind, {}).get("games", 0)
+    ]
+    if not available:
+        return {"special": False, "kind": None, "p": p_value, "text": "No slip kinds were recorded."}
+    kind, outcome = max(available, key=lambda item: item[1]["loss_share"])
+    label = {
+        "fight": "Lost fights",
+        "caught-objective": "Caught before an objective",
+        "caught": "Caught elsewhere",
+        "objective": "Gave up an objective",
+        "map": "Map-only slips",
+    }[kind]
+    return {
+        "special": False,
+        "kind": kind,
+        "p": p_value,
+        "text": (
+            f"{label} were followed by a loss {outcome['loss_share']:.0%} of the time "
+            f"({outcome['games_lost']:,} of {outcome['games']:,} games; {outcome['slips']:,} slips)."
+        ),
+    }
 
 
 def _period_summary(games, team_id=None):
@@ -180,8 +237,10 @@ def _encode(data):
     return (json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n").encode("utf-8")
 
 
-def build_data(games, output_directory, minimum_games_led=10, replays=6, invented=False):
+def build_data(games, output_directory, minimum_games_led=10, replays=None, invented=False):
     """Write the static index and team data for the web app."""
+    if replays is None:
+        replays = 2 if invented else 6
     if replays < 0:
         raise ValueError("--replays must be zero or greater")
 
@@ -190,10 +249,10 @@ def build_data(games, output_directory, minimum_games_led=10, replays=6, invente
     rows = team_table(games)
     league = next(row for row in rows if row["team"] == "league")
     eligible = [row for row in rows if row["team"] != "league" and row["games_led"] >= minimum_games_led]
-    eligible.sort(key=lambda row: (row["rate"], row["name"].casefold(), str(row["team"])))
+    eligible.sort(key=lambda row: (row["name"].casefold(), str(row["team"])))
 
     teams = []
-    for rank, row in enumerate(eligible, 1):
+    for row in eligible:
         team_id = str(row["team"])
         slips, matches = _slips_for_team(games, team_id)
         slips.sort(key=lambda slip: (slip.get("date") or "", slip.get("game") or 0, slip["start"]), reverse=True)
@@ -236,12 +295,13 @@ def build_data(games, output_directory, minimum_games_led=10, replays=6, invente
             (game.get("date") or "" for game in games if team_id in game.get("teams", {})),
             default="",
         )
-        teams.append({**row, "rank": rank, "last_game": last_game or None, "file": team_path.name})
+        teams.append({**row, "last_game": last_game or None, "file": team_path.name})
 
     index = {
         "league": {**league, "periods": _period_summary(games)},
         "teams": [{**team, "periods": _period_summary(games, team["team"])} for team in teams],
         "proof": analyze_proof(games),
+        "lessons": {"headline": _lesson_headline(league["kind_outcomes"])},
         "invented": invented,
     }
     index_path = output / "index.json"
@@ -252,11 +312,11 @@ def build_data(games, output_directory, minimum_games_led=10, replays=6, invente
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Build the static Hold the Lead web data.")
     parser.add_argument("--sample", action="store_true", help="build invented sample data under web/sample")
-    parser.add_argument("--replays", type=int, default=6, help="frames to include for each team's biggest distinct-game drops")
+    parser.add_argument("--replays", type=int, help="frames to include for each team's biggest distinct-game drops")
     parser.add_argument("--input", type=Path, help="normalized games JSONL (defaults to cache/games.jsonl)")
     parser.add_argument("--output", type=Path, help="output directory (defaults to web/data or web/sample)")
     args = parser.parse_args(argv)
-    if args.replays < 0:
+    if args.replays is not None and args.replays < 0:
         parser.error("--replays must be zero or greater")
 
     output = args.output or ROOT / "web" / ("sample" if args.sample else "data")

@@ -10,7 +10,6 @@ import {
   linePath,
   mapPoint,
   opponentSentence,
-  periodRate,
   practiceRecommendation,
   replayCaption,
   resolveAddress,
@@ -24,9 +23,10 @@ import {
 const $ = (selector) => document.querySelector(selector);
 const elements = {
   main: $("main"), loading: $("#loading-status"), sampleNotice: $("#sample-notice"), error: $("#load-error"), picker: $("#team-picker"),
-  pageTitle: $("#page-title"), slipsNav: $("#slips-nav"), practiceNav: $("#practice-nav"), opponentNav: $("#opponent-nav"),
-  proofNav: $("#proof-nav"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"),
-  summary: $("#team-summary"), rates: $("#rate-comparison"), buckets: $("#led-game-buckets"),
+  pageTitle: $("#page-title"), lessonsNav: $("#lessons-nav"), slipsNav: $("#slips-nav"), practiceNav: $("#practice-nav"), opponentNav: $("#opponent-nav"),
+  proofNav: $("#proof-nav"), lessonsPage: $("#lessons-page"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"),
+  lessonsHeadline: $("#lessons-headline"), lessonKinds: $("#lesson-kinds"), lessonsBuckets: $("#lessons-buckets"),
+  summary: $("#team-summary"), rateSentence: $("#rate-sentence"),
   replayContext: $("#replay-context"), map: $("#game-map"), players: $("#map-players"), towers: $("#map-towers"), mapDescription: $("#map-player-summary"),
   replayEmpty: $("#replay-empty"), chartWrap: $("#lead-chart-wrap"), leadLine: $("#lead-line"),
   leadDot: $("#lead-dot"), leadValue: $("#lead-value"), caption: $("#replay-caption"),
@@ -37,18 +37,18 @@ const elements = {
   practiceKindSummary: $("#practice-kind-summary"), practiceExamples: $("#practice-examples"),
   practiceDrill: $("#practice-drill"), practiceInsufficient: $("#practice-insufficient"),
   practiceKinds: $("#practice-kinds"), practiceNote: $("#practice-note"),
-  opponentPicker: $("#opponent-picker"), opponentSummary: $("#opponent-summary"),
-  opponentColumns: $("#opponent-columns"), opponentPeriods: $("#opponent-periods"),
+  opponentPicker: $("#opponent-picker"), opponentSummary: $("#opponent-summary"), opponentSlips: $("#opponent-slips"),
   proofAnswer: $("#proof-answer"), proofSampleNote: $("#proof-sample-note"),
-  proofRateAnswer: $("#proof-rate-answer"), proofRateChart: $("#proof-rate-chart"),
-  proofLossAnswer: $("#proof-loss-answer"), proofLossChart: $("#proof-loss-chart"),
+  proofRateAnswer: $("#proof-rate-answer"), proofRateStats: $("#proof-rate-stats"), proofRateChart: $("#proof-rate-chart"),
+  proofLossAnswer: $("#proof-loss-answer"), proofLossStats: $("#proof-loss-stats"), proofLossChart: $("#proof-loss-chart"),
   proofKinds: $("#proof-kinds"), proofPractical: $("#proof-practical"),
-  proofFairness: $("#proof-fairness"), proofBuckets: $("#proof-buckets"),
+  proofFairness: $("#proof-fairness"), proofFairnessStats: $("#proof-fairness-stats"), proofBuckets: $("#proof-buckets"),
 };
 
 const state = {
   source: "data", index: null, team: null, detail: null, selectedSlip: null,
-  page: "slips", opponentId: null, frameIndex: 0, speed: 1, timer: null, detailRequest: 0, listLimit: 10,
+  page: "lessons", opponentId: null, frameIndex: 0, speed: 1, timer: null, detailRequest: 0, opponentRequest: 0, listLimit: 10,
+  routeKind: null, routeGameId: null, routeStart: null,
 };
 
 function node(tag, className, text) {
@@ -111,7 +111,11 @@ async function loadIndex() {
   }
   elements.picker.addEventListener("change", () => {
     state.opponentId = state.opponentId === elements.picker.value ? null : state.opponentId;
-    const address = addressFor(state.page, elements.picker.value, state.opponentId);
+    const address = addressFor(state.page, elements.picker.value, state.opponentId, {
+      kind: state.routeKind,
+      gameId: state.routeGameId,
+      start: state.routeStart,
+    });
     if (window.location.hash === address) applyAddress().catch(showLoadError);
     else window.location.hash = address;
   });
@@ -148,9 +152,24 @@ async function chooseTeam(teamId) {
   state.selectedSlip = null;
   state.frameIndex = 0;
   state.listLimit = 10;
+  applySlipRoute();
   renderOverview();
-  renderSlipList(true);
+  renderSlipList(false);
   renderPages();
+}
+
+function applySlipRoute() {
+  elements.kindFilter.value = state.routeKind || "all";
+  elements.lostFilter.checked = false;
+  state.selectedSlip = null;
+  if (!state.routeGameId || !state.detail) return;
+  const index = (state.detail.slips || []).findIndex((slip) =>
+    String(slip.game_id) === String(state.routeGameId)
+      && (state.routeStart === null || Number(slip.start) === Number(state.routeStart)));
+  if (index >= 0) {
+    state.selectedSlip = state.detail.slips[index];
+    state.listLimit = Math.max(state.listLimit, index + 1);
+  }
 }
 
 async function applyAddress() {
@@ -160,12 +179,20 @@ async function applyAddress() {
   if (window.location.hash !== route.canonical) window.history.replaceState(null, "", route.canonical);
   state.page = route.page;
   state.opponentId = route.opponent?.team ?? null;
+  state.routeKind = route.kind;
+  state.routeGameId = route.gameId;
+  state.routeStart = route.start;
   if (!state.team || String(state.team.team) !== String(route.team.team) || !state.detail) await chooseTeam(route.team.team);
-  else renderPages();
+  else {
+    applySlipRoute();
+    renderSlipList(false);
+    renderPages();
+  }
 }
 
 function renderPages() {
   const pages = {
+    lessons: { title: "Lessons", element: elements.lessonsPage, nav: elements.lessonsNav },
     slips: { title: "Slips", element: elements.slipsPage, nav: elements.slipsNav },
     practice: { title: "What to practice", element: elements.practicePage, nav: elements.practiceNav },
     opponent: { title: "Next opponent", element: elements.opponentPage, nav: elements.opponentNav },
@@ -181,8 +208,9 @@ function renderPages() {
   elements.pageTitle.textContent = pages[state.page].title;
   document.title = `${pages[state.page].title} — Hold the Lead`;
   elements.picker.value = state.team.team;
+  renderLessons();
   renderPractice();
-  renderOpponent();
+  renderOpponent().catch(showLoadError);
   renderProof();
 }
 
@@ -190,18 +218,81 @@ function proofPercent(value) {
   return value === null || value === undefined ? "not available" : `${number(Number(value) * 100, 0)}%`;
 }
 
-function proofResultText(question, teamCount) {
+function proofDecision(question) {
+  if (!question || question.p === null || question.p === undefined) return "Not shown";
+  return Number(question.p) < 0.05 ? "Yes" : "No";
+}
+
+function proofStatement(question, positive, negative) {
+  const decision = proofDecision(question);
+  if (decision === "Not shown") return "Not shown. There was not enough variation to test this.";
+  return `${decision}. ${decision === "Yes" ? positive : negative}`;
+}
+
+function proofMetrics(question, teamCount) {
   if (!question || question.p === null || question.p === undefined) {
-    const reason = teamCount ? `There was not enough variation to test across ${number(teamCount, 0)} teams.` : "There were not enough eligible teams to test this.";
-    return `${question?.answer || "We could not show it"}. ${reason}`;
+    return `Across ${number(teamCount, 0)} teams; not enough variation to test.`;
   }
   const correlation = Number(question.correlation);
   const r = Number.isFinite(correlation) ? correlation.toFixed(2) : "not available";
-  return `${question.answer}. Across ${number(teamCount, 0)} teams, correlation was ${r}; permutation p = ${Number(question.p).toFixed(4)}.`;
+  return `Across ${number(teamCount, 0)} teams: correlation ${r}; p = ${Number(question.p).toFixed(3)}.`;
+}
+
+function proofCompactMetrics(question) {
+  if (!question || question.p === null || question.p === undefined) return "Correlation and p-value not available.";
+  const correlation = Number(question.correlation);
+  const r = Number.isFinite(correlation) ? correlation.toFixed(2) : "not available";
+  return `Correlation ${r}; p = ${Number(question.p).toFixed(3)}.`;
 }
 
 function proofKindName(kind) {
   return slipKindLabel(kind);
+}
+
+const LESSON_EXPLANATIONS = {
+  fight: "A lost fight is often the moment a lead turns into a loss.",
+  "caught-objective": "A catch before an objective leaves the team short when the fight starts.",
+  caught: "A catch away from an objective is less often followed by a lost game.",
+  objective: "Giving up an objective can turn a lead into a loss without a fight.",
+  map: "Map-only slips are the least often followed by a lost game.",
+};
+
+function renderLessons() {
+  if (!state.index || !state.team) return;
+  const league = state.index.league || {};
+  const outcomes = league.kind_outcomes || {};
+  elements.lessonsHeadline.textContent = state.index.lessons?.headline?.text || "There are no recorded slip lessons yet.";
+  elements.lessonKinds.replaceChildren();
+  for (const kind of ["fight", "caught-objective", "caught", "objective", "map"]) {
+    const item = outcomes[kind] || {};
+    const games = Number(item.games) || 0;
+    const lost = Number(item.games_lost) || 0;
+    const share = games ? lost / games : 0;
+    const card = node("article", "lesson-card");
+    const heading = node("h2", "", slipKindLabel(kind));
+    const bar = node("div", "lesson-bar");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", `${proofPercent(share)} of games with this kind of slip were lost.`);
+    const fill = node("span", "lesson-bar-fill");
+    fill.style.width = `${Math.max(0, Math.min(100, share * 100))}%`;
+    bar.append(fill);
+    const counts = node("p", "lesson-counts", `${proofPercent(share)} · ${number(lost, 0)} of ${number(games, 0)} games lost · ${number(item.slips, 0)} slips`);
+    const meaning = node("p", "lesson-meaning", LESSON_EXPLANATIONS[kind]);
+    const link = node("a", "button-secondary", `See ${state.team.name}'s`);
+    link.href = addressFor("slips", state.team.team, null, { kind });
+    card.append(heading, bar, counts, meaning, link);
+    elements.lessonKinds.append(card);
+  }
+  elements.lessonsBuckets.replaceChildren();
+  for (const item of ledGameBuckets(league)) {
+    const bucket = node("div", "bucket");
+    bucket.append(
+      node("span", "bucket-label", `${item.bucket} ${item.bucket === "1" ? "slip" : "slips"}`),
+      node("strong", "bucket-count", number(item.count, 0)),
+      node("span", "bucket-outcome", `${number(item.won, 0)} won · ${number(item.lost, 0)} lost`),
+    );
+    elements.lessonsBuckets.append(bucket);
+  }
 }
 
 function renderProofScatter(container, question, title) {
@@ -211,26 +302,27 @@ function renderProofScatter(container, question, title) {
     container.append(node("p", "proof-note", "Not enough eligible teams to draw this chart."));
     return;
   }
-  const width = 320;
+  const width = 360;
   const height = 220;
-  const left = 42;
+  const left = 50;
   const top = 12;
-  const plotWidth = 258;
+  const plotWidth = 286;
   const plotHeight = 158;
-  const maximum = Math.max(0, ...points.flatMap((point) => [Number(point.earlier) || 0, Number(point.later) || 0])) || 1;
+  const share = title === "Share of led games lost";
+  const maximum = share ? 1 : Math.max(0, ...points.flatMap((point) => [Number(point.earlier) || 0, Number(point.later) || 0])) || 1;
   const svg = svgElement("svg", {
     viewBox: `0 0 ${width} ${height}`,
     class: "proof-scatter",
     role: "img",
-    "aria-label": `${title}: earlier half across, later half up. The picked team is circled.`,
+    "aria-label": `${title}: earlier half across, later half up. Numbers are ${share ? "shares from zero to one" : "slips per 10 lead minutes"}. The picked team is circled.`,
   });
   const axis = svgElement("path", {
     d: `M ${left} ${top} V ${top + plotHeight} H ${left + plotWidth}`,
     class: "proof-axis",
   });
   svg.append(axis);
-  const xLabel = svgElement("text", { x: left + plotWidth / 2, y: 207, class: "proof-axis-label", "text-anchor": "middle" });
-  xLabel.textContent = "Earlier half";
+  const xLabel = svgElement("text", { x: left + plotWidth / 2, y: 217, class: "proof-axis-label", "text-anchor": "middle" });
+  xLabel.textContent = share ? "Earlier half · share of led games lost" : "Earlier half · slips per 10 lead minutes";
   const yLabel = svgElement("text", {
     x: 12,
     y: top + plotHeight / 2,
@@ -238,8 +330,27 @@ function renderProofScatter(container, question, title) {
     "text-anchor": "middle",
     transform: `rotate(-90 12 ${top + plotHeight / 2})`,
   });
-  yLabel.textContent = "Later half";
+  yLabel.textContent = share ? "Later half · share lost" : "Later half · slips per 10 lead minutes";
   svg.append(xLabel, yLabel);
+  for (const fraction of [0, 0.5, 1]) {
+    const tickValue = maximum * fraction;
+    const label = share ? `${Math.round(tickValue * 100)}%` : number(tickValue, 1);
+    const xTick = svgElement("text", {
+      x: left + plotWidth * fraction,
+      y: top + plotHeight + 15,
+      class: "proof-tick",
+      "text-anchor": fraction === 0 ? "start" : fraction === 1 ? "end" : "middle",
+    });
+    xTick.textContent = label;
+    const yTick = svgElement("text", {
+      x: left - 8,
+      y: top + plotHeight * (1 - fraction) + 3,
+      class: "proof-tick",
+      "text-anchor": "end",
+    });
+    yTick.textContent = label;
+    svg.append(xTick, yTick);
+  }
   for (const point of points) {
     const selected = String(point.team) === String(state.team?.team);
     const x = left + (Number(point.earlier) || 0) / maximum * plotWidth;
@@ -258,35 +369,46 @@ function renderProof() {
   if (!state.index || !state.team) return;
   const proof = state.index.proof || {};
   const teamCount = Number(proof.eligible_teams) || 0;
-  const rateAnswer = proof.rate?.answer || "We could not show it";
-  const lossAnswer = proof.led_loss?.answer || "We could not show it";
-  const statements = [
-    rateAnswer === "yes" ? "Slip rate carried over." : "We could not show that slip rate carries over.",
-    lossAnswer === "yes" ? "The share of led games lost carried over." : "We could not show that the share of led games lost carries over.",
-  ];
-  elements.proofAnswer.textContent = statements.join(" ");
+  const fairnessDecision = proofDecision(proof.fairness);
+  const rateText = proofStatement(proof.rate, "Slip rate carried over.", "Slip rate did not carry over.");
+  const lossText = proofStatement(proof.led_loss, "Teams that lost more leads early also lost more later.", "We did not find that teams that lost more leads early lost more later.");
+  const fairnessText = fairnessDecision === "No"
+    ? "Most of that is simply team strength."
+    : fairnessDecision === "Yes" ? "Team strength does not explain most of that relationship." : "The team-strength check was inconclusive.";
+  elements.proofAnswer.textContent = `${rateText} ${lossText} ${fairnessText}`;
   elements.proofSampleNote.textContent = teamCount
-    ? `This split includes ${number(teamCount, 0)} teams with at least ${number(proof.minimum_led_games, 0)} led games overall and ${number(proof.minimum_half_led_games, 0)} in each half.`
+    ? `This split includes ${number(teamCount, 0)} teams with at least ${number(proof.minimum_led_games, 0)} led games overall and ${number(proof.minimum_half_led_games, 0)} in each half. p is how surprising the data would be if there were no relationship.`
     : "There are not enough teams with led games in both halves to test carryover.";
-  elements.proofRateAnswer.textContent = proofResultText(proof.rate, teamCount);
-  elements.proofLossAnswer.textContent = proofResultText(proof.led_loss, teamCount);
+  elements.proofRateAnswer.textContent = rateText;
+  elements.proofRateStats.textContent = proofMetrics(proof.rate, teamCount);
+  elements.proofLossAnswer.textContent = proofStatement(proof.led_loss, "The share of led games lost carried over.", "The share of led games lost did not carry over.");
+  elements.proofLossStats.textContent = proofMetrics(proof.led_loss, teamCount);
   renderProofScatter(elements.proofRateChart, proof.rate, "Slip rate");
   renderProofScatter(elements.proofLossChart, proof.led_loss, "Share of led games lost");
 
   elements.proofKinds.replaceChildren();
   for (const item of proof.kinds || []) {
-    elements.proofKinds.append(node("li", "", `${proofKindName(item.kind)}: ${proofResultText(item, teamCount)}`));
+    const decision = proofDecision(item);
+    const row = node("li", "");
+    row.append(
+      node("strong", "", `${decision}. ${proofKindName(item.kind)} ${decision === "Yes" ? "carried over." : decision === "No" ? "did not carry over." : "not shown."}`),
+      node("small", "proof-note", proofCompactMetrics(item)),
+    );
+    elements.proofKinds.append(row);
   }
 
   const practical = proof.practical;
   if (!practical?.available) {
     elements.proofPractical.textContent = "There are not enough eligible teams to compare the highest-rate third with the lowest-rate third.";
   } else {
-    const describe = (label, group) => `${label} (${group.team_names.join(", ")}) lost ${number(group.led_lost, 0)} of ${number(group.games_led, 0)} led games (${proofPercent(group.share)}).`;
+    const describe = (label, group) => `${label} (${number(group.team_count, 0)} teams) lost ${number(group.led_lost, 0)} of ${number(group.games_led, 0)} led games (${proofPercent(group.share)}).`;
     elements.proofPractical.textContent = `${describe("Highest earlier slip-rate third", practical.high)} ${describe("Lowest earlier slip-rate third", practical.low)}`;
   }
 
-  elements.proofFairness.textContent = `We removed the part predicted by each team's earlier overall win share using simple least squares on both halves. ${proofResultText(proof.fairness, teamCount)}`;
+  elements.proofFairness.textContent = fairnessDecision === "Not shown"
+    ? "Not shown. The team-strength check was inconclusive."
+    : `${fairnessDecision}. ${fairnessDecision === "No" ? "Most of the association is explained by team strength." : "Team strength does not explain most of the association."}`;
+  elements.proofFairnessStats.textContent = proofCompactMetrics(proof.fairness);
 
   elements.proofBuckets.replaceChildren();
   for (const item of proof.slip_buckets || []) {
@@ -328,7 +450,7 @@ const DRILLS = {
 function renderPractice() {
   if (!state.detail || !state.team) return;
   const slips = state.detail.slips || [];
-  const recommendation = practiceRecommendation(slips);
+  const recommendation = practiceRecommendation(slips, state.team.kind_outcomes || {});
   elements.practiceSummary.textContent = `${state.team.name} · ${number(slips.length, 0)} ${slips.length === 1 ? "slip" : "slips"} in the data.`;
   elements.practicePicked.hidden = !recommendation.enough;
   elements.practiceInsufficient.hidden = recommendation.enough;
@@ -347,12 +469,20 @@ function renderPractice() {
     }
     return;
   }
-  elements.practiceKindSummary.textContent = `${slipKindLabel(recommendation.kind)} cost ${gold(recommendation.gold)} across ${number(recommendation.count, 0)} ${recommendation.count === 1 ? "slip" : "slips"}.`;
+  const titles = {
+    fight: "Lost fights",
+    "caught-objective": "Caught before objectives",
+    caught: "Caught elsewhere",
+    objective: "Gave up objectives",
+    map: "Map-only slips",
+  };
+  elements.practiceKindSummary.textContent = `${titles[recommendation.kind] || slipKindLabel(recommendation.kind)}: ${number(recommendation.count, 0)} ${recommendation.count === 1 ? "slip" : "slips"}, ${number(recommendation.games_lost, 0)} of those games lost.`;
   for (const slip of recommendation.examples) {
     const example = node("li", "practice-example");
     const gameNumber = slip.game === null || slip.game === undefined ? "?" : number(slip.game, 0);
     const game = `Game ${gameNumber}${slip.opponent ? ` vs ${slip.opponent}` : ""}`;
-    example.append(node("strong", "", `${game} · ${formatTime(slip.start)}`));
+    const metadata = [slip.date || "Date not recorded", slip.event, slip.stage, game, formatTime(slip.start)].filter(Boolean);
+    example.append(node("strong", "", metadata.join(" · ")));
     example.append(node("span", "", slip.text || detailsFor(slip)));
     elements.practiceExamples.append(example);
   }
@@ -364,7 +494,7 @@ function renderPractice() {
   }
 }
 
-function renderOpponent() {
+async function renderOpponent() {
   if (!state.team || !state.index) return;
   const opponents = (state.index.teams || []).filter((team) => String(team.team) !== String(state.team.team));
   const opponent = opponents.find((team) => String(team.team) === String(state.opponentId)) || opponents[0];
@@ -377,78 +507,40 @@ function renderOpponent() {
   }
   elements.opponentPicker.disabled = !opponent;
   elements.opponentPicker.value = opponent?.team ?? "";
-  elements.opponentColumns.replaceChildren();
-  elements.opponentPeriods.replaceChildren();
+  elements.opponentSlips.replaceChildren();
   if (!opponent) {
     elements.opponentSummary.textContent = "There is no other team available to compare.";
     return;
   }
   elements.opponentSummary.textContent = opponentSentence(opponent, state.index.league || {});
-  for (const team of [state.team, opponent]) {
-    const column = node("section", "opponent-column");
-    const rate = Number(team.rate) || 0;
-    const slips = Number(team.slips) || 0;
-    const leadMinutes = Number(team.lead_minutes) || 0;
-    column.append(
-      node("h2", "", team.name),
-      node("p", "opponent-rate", `${formatRate(rate)} slips per 10 lead minutes`),
-      node("p", "", `${number(slips, 0)} ${slips === 1 ? "slip" : "slips"} across ${number(leadMinutes, 1)} lead minutes.`),
-      node("p", "", `Lost ${number(team.led_lost, 0)} of ${number(team.games_led, 0)} games it led.`),
-    );
-    elements.opponentColumns.append(column);
-  }
-  const periods = opponent.periods || [];
-  if (!periods.length) {
-    elements.opponentPeriods.append(node("p", "", "Period data is not available."));
+  const request = ++state.opponentRequest;
+  const file = opponent.file || `team-${encodeURIComponent(opponent.team)}.json`;
+  const detail = await getJson(`${state.source}/${file}`);
+  if (!isLatestRequest(request, state.opponentRequest) || String(state.opponentId) !== String(opponent.team)) return;
+  const slips = detail.slips || [];
+  const lost = slips.filter((slip) => slip.won === false);
+  const candidates = (lost.length ? lost : slips).sort((left, right) =>
+    (Number(right.lost) || 0) - (Number(left.lost) || 0)
+      || String(right.date || "").localeCompare(String(left.date || ""))
+      || (Number(right.start) || 0) - (Number(left.start) || 0)).slice(0, 3);
+  if (!candidates.length) {
+    elements.opponentSlips.append(node("p", "", "No opponent slips are available to review."));
     return;
   }
-  const labels = ["12–20 minutes", "20–25 minutes", "25–30 minutes", "30+ minutes"];
-  periods.forEach((period, index) => {
-    const row = node("div", "period-row");
-    const slips = Number(period.slips) || 0;
-    const minutes = Number(period.lead_minutes) || 0;
-    const rate = periodRate(period);
-    row.append(
-      node("strong", "period-label", labels[index] || period.period),
-      node("span", "period-count", `${number(slips, 0)} ${slips === 1 ? "slip" : "slips"}`),
-      node("span", "period-rate", rate === null
-        ? `Too few lead minutes for a rate (${number(minutes, 1)} lead minutes).`
-        : `${number(minutes, 1)} lead minutes · ${formatRate(rate)} slips per 10 lead minutes`),
-    );
-    elements.opponentPeriods.append(row);
-  });
+  for (const slip of candidates) {
+    const gameNumber = slip.game === null || slip.game === undefined ? "?" : number(slip.game, 0);
+    const event = [slip.date || "Date not recorded", slip.event, `Game ${gameNumber}`, formatTime(slip.start)].filter(Boolean).join(" · ");
+    const link = node("a", "opponent-slip-link");
+    link.href = addressFor("slips", opponent.team, null, { gameId: slip.game_id, start: slip.start });
+    link.append(node("strong", "", event), node("span", "", slip.text || "Review this slip."));
+    elements.opponentSlips.append(link);
+  }
 }
 
 function renderOverview() {
   const team = state.team;
   elements.summary.textContent = summarySentence(team);
-  elements.rates.replaceChildren();
-  const rows = [team, state.index.league].filter(Boolean);
-  const maximum = Math.max(0.1, ...rows.map((row) => Number(row.rate) || 0));
-  for (const row of rows) {
-    const league = row.team === "league";
-    const line = node("div", `rate-row${league ? " league" : ""}`);
-    const label = node("span", "rate-name", league ? "League" : row.name);
-    const track = node("div", "rate-track");
-    track.setAttribute("aria-hidden", "true");
-    const fill = node("div", "rate-fill");
-    fill.style.width = `${Math.max(0, (Number(row.rate) || 0) / maximum * 100)}%`;
-    track.append(fill);
-    const slipCount = Number(row.slips) || 0;
-    const figure = node("span", "rate-figure", `${number(slipCount, 0)} ${slipCount === 1 ? "slip" : "slips"} / ${number(row.lead_minutes, 1)} lead min · ${formatRate(row.rate)} per 10 min`);
-    line.append(label, track, figure);
-    elements.rates.append(line);
-  }
-  elements.buckets.replaceChildren();
-  for (const item of ledGameBuckets(team)) {
-    const bucket = node("div", "bucket");
-    bucket.append(
-      node("span", "bucket-label", `${item.bucket} ${item.bucket === "1" ? "slip" : "slips"}`),
-      node("strong", "bucket-count", number(item.count, 0)),
-      node("span", "bucket-outcome", `${number(item.won, 0)} won · ${number(item.lost, 0)} lost`),
-    );
-    elements.buckets.append(bucket);
-  }
+  elements.rateSentence.textContent = `${formatRate(team.rate)} slips per 10 minutes ahead. League: ${formatRate(state.index.league?.rate)}.`;
 }
 
 function titleCase(value) {

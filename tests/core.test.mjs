@@ -62,10 +62,10 @@ test("nudges overlapping map players apart by a small deterministic distance", (
   assert.ok(distance <= 50);
 });
 
-test("summary uses singular game and minute wording", () => {
+test("summary gives the team's led-game outcome without a rate ranking", () => {
   assert.equal(
     summarySentence({ name: "Northgate", games_led: 1, led_lost: 1, slips: 1, lead_minutes: 14 }),
-    "Northgate led 1 game and lost 1 of them. A lead slipped once every 14 minutes.",
+    "Northgate led 1 game and lost 1 of them.",
   );
 });
 
@@ -108,7 +108,7 @@ test("led-game buckets combine wins and losses and handle an empty team", () => 
   ]);
 });
 
-test("practice picks the highest gold-loss kind, breaking ties by slip count", () => {
+test("practice picks the kind with most lost games, then gold lost", () => {
   const slips = [
     { kind: "fight", lost: 3000 },
     { kind: "fight", lost: 500 },
@@ -116,40 +116,47 @@ test("practice picks the highest gold-loss kind, breaking ties by slip count", (
     { kind: "caught", lost: 2000 },
     { kind: "objective", lost: 1000 },
   ];
-  const recommendation = practiceRecommendation(slips);
+  const recommendation = practiceRecommendation(slips, {
+    fight: { games_lost: 1 },
+    caught: { games_lost: 2 },
+  });
   assert.equal(recommendation.kind, "caught");
   assert.equal(recommendation.count, 2);
   assert.equal(recommendation.gold, 4000);
 });
 
-test("practice uses slip count when kind totals tie and shows at most three examples", () => {
+test("practice uses gold lost to break game-loss ties and shows at most three examples", () => {
   const slips = [
     { kind: "fight", lost: 3000, game: 1 },
     { kind: "fight", lost: 1000, game: 2 },
     { kind: "caught", lost: 2000, game: 3 },
-    { kind: "caught", lost: 2000, game: 4 },
+    { kind: "caught", lost: 3000, game: 4 },
     { kind: "caught", lost: 0, game: 5 },
   ];
-  const recommendation = practiceRecommendation(slips);
+  const recommendation = practiceRecommendation(slips, {
+    fight: { games_lost: 2 },
+    caught: { games_lost: 2 },
+  });
   assert.equal(recommendation.kind, "caught");
-  assert.equal(recommendation.gold, 4000);
+  assert.equal(recommendation.gold, 5000);
   assert.equal(recommendation.count, 3);
   assert.equal(recommendation.examples.length, 3);
 });
 
-test("practice reports available kinds without choosing when fewer than five slips exist", () => {
+test("practice still chooses a kind from fewer than five slips", () => {
   const recommendation = practiceRecommendation([
     { kind: "map", lost: 1900 },
     { kind: "fight", lost: 1700 },
     { kind: "map", lost: 1500 },
     { kind: "caught", lost: 1600 },
-  ]);
-  assert.equal(recommendation.enough, false);
-  assert.equal(recommendation.count, 4);
+  ], {});
+  assert.equal(recommendation.enough, true);
+  assert.equal(recommendation.count, 2);
+  assert.equal(recommendation.kind, "map");
   assert.deepEqual(recommendation.kinds, [
-    { kind: "fight", count: 1, gold: 1700 },
-    { kind: "caught", count: 1, gold: 1600 },
-    { kind: "map", count: 2, gold: 3400 },
+    { kind: "fight", count: 1, gold: 1700, games_lost: 0 },
+    { kind: "caught", count: 1, gold: 1600, games_lost: 0 },
+    { kind: "map", count: 2, gold: 3400, games_lost: 0 },
   ]);
 });
 
@@ -164,12 +171,10 @@ test("slip period boundaries put exactly 20:00 in the 20-25 minute period", () =
   assert.equal(periodRate({ slips: 4, lead_minutes: 20 }), 2);
 });
 
-test("opponent sentence gives the right warning when the opponent is safer or not", () => {
-  const league = { led_lost: 6, games_led: 80, rate: 0.8 };
-  const safer = opponentSentence({ name: "Northgate", led_lost: 7, games_led: 21, rate: 0.3 }, league);
-  assert.equal(safer, "If you fall behind Northgate, keep playing: it lost 7 of 21 games it led. League: 6 of 80. A comeback is less likely than usual against Northgate.");
-  const notSafer = opponentSentence({ name: "Harbor Five", led_lost: 2, games_led: 18, rate: 1.1 }, league);
-  assert.equal(notSafer, "If you fall behind Harbor Five, keep playing: it lost 2 of 18 games it led. League: 6 of 80.");
+test("opponent sentence reports led-game outcomes without a forecast", () => {
+  const league = { led_lost: 330, games_led: 1920 };
+  const sentence = opponentSentence({ name: "Gen.G Esports", led_lost: 5, games_led: 88 }, league);
+  assert.equal(sentence, "Gen.G Esports led 88 games and lost 5. League: 330 of 1,920.");
 });
 
 test("addresses preserve page, team, opponent, and encoded ids", () => {
@@ -177,14 +182,19 @@ test("addresses preserve page, team, opponent, and encoded ids", () => {
   assert.equal(addressFor("practice", "team-northgate"), "#practice/team-northgate");
   assert.equal(addressFor("opponent", "team-northgate", "team-harbor-five"), "#opponent/team-northgate/team-harbor-five");
   assert.deepEqual(parseAddress("#opponent/team-northgate/team-harbor-five"), {
-    page: "opponent", team: "team-northgate", opponent: "team-harbor-five",
+    page: "opponent", team: "team-northgate", opponent: "team-harbor-five", kind: null, gameId: null, start: null,
   });
   assert.deepEqual(parseAddress("#practice/team%20north"), {
-    page: "practice", team: "team north", opponent: null,
+    page: "practice", team: "team north", opponent: null, kind: null, gameId: null, start: null,
   });
   assert.equal(addressFor("proof", "team north"), "#proof/team%20north");
   assert.deepEqual(parseAddress("#proof/team%20north"), {
-    page: "proof", team: "team north", opponent: null,
+    page: "proof", team: "team north", opponent: null, kind: null, gameId: null, start: null,
+  });
+  assert.equal(addressFor("lessons", "team north"), "#lessons/team%20north");
+  assert.equal(addressFor("slips", "team north", null, { kind: "fight" }), "#slips/team%20north?kind=fight");
+  assert.deepEqual(parseAddress("#slips/team%20north?kind=fight&game_id=g%2F1&start=1080"), {
+    page: "slips", team: "team north", opponent: null, kind: "fight", gameId: "g/1", start: 1080,
   });
 });
 
@@ -200,6 +210,9 @@ test("unknown route teams and opponents resolve to available ids and a canonical
     page: "opponent",
     team: teams[0],
     opponent: teams[1],
+    kind: null,
+    gameId: null,
+    start: null,
     canonical: "#opponent/blue/red",
   });
 });
