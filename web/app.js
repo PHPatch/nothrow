@@ -25,7 +25,8 @@ const elements = {
   main: $("main"), loading: $("#loading-status"), sampleNotice: $("#sample-notice"), error: $("#load-error"), picker: $("#team-picker"),
   pageTitle: $("#page-title"), lessonsNav: $("#lessons-nav"), slipsNav: $("#slips-nav"), practiceNav: $("#practice-nav"), opponentNav: $("#opponent-nav"),
   proofNav: $("#proof-nav"), lessonsPage: $("#lessons-page"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"),
-  lessonsHeadline: $("#lessons-headline"), lessonKinds: $("#lesson-kinds"), lessonsBuckets: $("#lessons-buckets"),
+  lessonsHeadline: $("#lessons-headline"), lessonTimeBands: $("#lesson-time-bands"), lessonAdjusted: $("#lesson-adjusted"),
+  lessonAdjustedDetails: $("#lesson-adjusted-details"), lessonKinds: $("#lesson-kinds"), lessonsBuckets: $("#lessons-buckets"),
   summary: $("#team-summary"), rateSentence: $("#rate-sentence"),
   replayContext: $("#replay-context"), map: $("#game-map"), players: $("#map-players"), towers: $("#map-towers"), mapDescription: $("#map-player-summary"),
   replayEmpty: $("#replay-empty"), chartWrap: $("#lead-chart-wrap"), leadLine: $("#lead-line"),
@@ -250,11 +251,11 @@ function proofKindName(kind) {
 }
 
 const LESSON_EXPLANATIONS = {
-  fight: "A lost fight is often the moment a lead turns into a loss.",
-  "caught-objective": "A catch before an objective leaves the team short when the fight starts.",
-  caught: "A catch away from an objective is less often followed by a lost game.",
-  objective: "Giving up an objective can turn a lead into a loss without a fight.",
-  map: "Map-only slips are the least often followed by a lost game.",
+  fight: "This slip kind included a lost fight in its 90-second window.",
+  "caught-objective": "This slip kind marked a catch before an objective.",
+  caught: "This slip kind marked a catch away from an objective.",
+  objective: "This slip kind included giving up an objective.",
+  map: "This slip kind had no recorded player death or objective loss.",
 };
 
 function renderLessons() {
@@ -262,6 +263,32 @@ function renderLessons() {
   const league = state.index.league || {};
   const outcomes = league.kind_outcomes || {};
   elements.lessonsHeadline.textContent = state.index.lessons?.headline?.text || "There are no recorded slip lessons yet.";
+  elements.lessonTimeBands.replaceChildren();
+  for (const item of state.index.lessons?.time_bands || []) {
+    const row = node("tr");
+    row.append(node("th", "", item.band));
+    for (const kind of ["caught-objective", "caught"]) {
+      const outcome = item[kind] || {};
+      const games = Number(outcome.games) || 0;
+      const lost = Number(outcome.games_lost) || 0;
+      const cell = node("td", "", games
+        ? `${proofPercent(Number(outcome.loss_share) || 0)} (${number(lost, 0)} of ${number(games, 0)} games lost)`
+        : "No games");
+      row.append(cell);
+    }
+    elements.lessonTimeBands.append(row);
+  }
+  const adjusted = state.index.lessons?.adjusted || {};
+  if (adjusted.available && Number(adjusted.lower) > 1) {
+    elements.lessonAdjusted.textContent = (
+      `Partly. At the same minute and the same lead, the odds of losing are still about ${Number(adjusted.odds_ratio).toFixed(1)} times as high.`
+    );
+  } else {
+    elements.lessonAdjusted.textContent = "We can't rule that out.";
+  }
+  elements.lessonAdjustedDetails.textContent = adjusted.available
+    ? `Adjusted odds ratio ${Number(adjusted.odds_ratio).toFixed(1)} · 95% game-bootstrap range ${Number(adjusted.lower).toFixed(1)}–${Number(adjusted.upper).toFixed(1)} · SE of log odds ${Number(adjusted.standard_error).toFixed(2)} · ${number(adjusted.resamples, 0)} resamples.`
+    : "Not enough data for a stable adjusted estimate.";
   elements.lessonKinds.replaceChildren();
   for (const kind of ["fight", "caught-objective", "caught", "objective", "map"]) {
     const item = outcomes[kind] || {};

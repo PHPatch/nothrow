@@ -59,6 +59,15 @@ select { min-height: 46px; padding: 8px 36px 8px 12px; color: var(--ink); border
 
 .lessons-page { max-width: 1080px; }
 #lessons-headline { margin: 28px 0 34px; font-size: clamp(24px, 3.2vw, 36px); }
+.late-game-check { max-width: 820px; margin: 0 0 30px; padding: 18px; border: 1px solid var(--line); background: var(--paper); }
+.late-game-check h2 { margin-bottom: 12px; font-size: 19px; }
+.late-game-table-wrap { overflow-x: auto; }
+.late-game-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.late-game-table th, .late-game-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.late-game-table thead th { color: var(--muted); font-size: 14px; }
+.late-game-table tbody th { white-space: nowrap; }
+.lesson-adjusted { margin: 14px 0 4px; font-size: 18px; font-weight: 650; }
+.lesson-adjusted-details { margin: 0; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .lesson-kinds { display: grid; gap: 14px; }
 .lesson-card { display: grid; grid-template-columns: minmax(150px, 0.8fr) minmax(120px, 1fr) minmax(230px, 1.4fr) minmax(210px, 1.6fr) auto; gap: 16px; align-items: center; padding: 16px 18px; border: 1px solid var(--line); background: var(--paper); }
 .lesson-card h2, .lesson-card p { margin: 0; }
@@ -73,6 +82,7 @@ select { min-height: 46px; padding: 8px 36px 8px 12px; color: var(--ink); border
 .lesson-bucket-section { padding-top: 20px; border-top: 1px solid var(--line); }
 .lesson-bucket-section h2 { font-size: 19px; }
 .rate-sentence { margin: 12px 0 0; color: var(--muted); font-size: 19px; font-weight: 600; }
+.site-footer { max-width: 1360px; margin: 0 auto; padding: 18px 28px 26px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 
 .practice-sheet { max-width: 820px; margin-top: 24px; }
 .practice-kind-summary { margin: 0 0 24px; font-size: 19px; font-weight: 650; }
@@ -195,6 +205,7 @@ button:hover { border-color: var(--accent); }
 
 @media (max-width: 900px) {
   main { padding: 28px 20px 48px; }
+  .site-footer { padding-right: 20px; padding-left: 20px; }
   .workbench { grid-template-columns: minmax(0, 1fr); gap: 34px; }
   .replay-section { max-width: 720px; }
   .lesson-card { grid-template-columns: minmax(140px, 0.8fr) minmax(100px, 1fr) minmax(200px, 1.4fr); }
@@ -208,6 +219,7 @@ button:hover { border-color: var(--accent); }
   .site-header nav { flex: 1 0 100%; justify-content: space-between; gap: 4px; }
   .site-header nav a { padding: 10px 2px 8px; font-size: 14px; }
   main { padding: 24px 16px 40px; }
+  .site-footer { padding-right: 16px; padding-left: 16px; }
   .page-heading { align-items: start; flex-direction: column; }
   .team-picker { width: 100%; min-width: 0; }
   .team-summary { margin: 20px 0 24px; }

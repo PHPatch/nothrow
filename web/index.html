@@ -37,6 +37,23 @@
 
       <section id="lessons-page" class="page-view lessons-page" aria-labelledby="page-title">
         <p id="lessons-headline" class="team-summary" aria-live="polite"></p>
+        <section class="late-game-check" aria-labelledby="late-game-title">
+          <h2 id="late-game-title">Is it just late games?</h2>
+          <div class="late-game-table-wrap">
+            <table class="late-game-table">
+              <thead>
+                <tr>
+                  <th scope="col">Slip starts</th>
+                  <th scope="col">Caught before an objective</th>
+                  <th scope="col">Caught elsewhere</th>
+                </tr>
+              </thead>
+              <tbody id="lesson-time-bands"></tbody>
+            </table>
+          </div>
+          <p id="lesson-adjusted" class="lesson-adjusted" aria-live="polite"></p>
+          <p id="lesson-adjusted-details" class="lesson-adjusted-details"></p>
+        </section>
         <div id="lesson-kinds" class="lesson-kinds"></div>
         <p class="lessons-note">League-wide, 2025 and 2026. A slip already means lost gold, so compare the kinds with each other, not with winning.</p>
         <section class="lesson-bucket-section" aria-labelledby="lesson-bucket-title">
@@ -208,7 +225,7 @@
         <section class="proof-section" aria-labelledby="proof-buckets-title">
           <h2 id="proof-buckets-title">Games by number of slips</h2>
           <div id="proof-buckets" class="proof-buckets"></div>
-          <p class="proof-note">Part of this is built in, because a slip means losing gold.</p>
+          <p class="proof-note">Some association is built into this measure: a slip is defined by a drop in gold lead.</p>
         </section>
         <section class="proof-section" aria-labelledby="proof-limits-title">
           <h2 id="proof-limits-title">What this can't tell you</h2>
@@ -220,5 +237,6 @@
         </section>
       </section>
     </main>
+    <footer class="site-footer">Match data provided by GRID, © GRID eSports GmbH and Riot Games, Inc.; not endorsed by Riot Games, Cloud9, JetBrains or GRID.</footer>
   </body>
 </html>

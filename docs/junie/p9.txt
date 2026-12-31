@@ -1,0 +1,11 @@
+Make the main lesson honest and hard to argue with. Read PLAN.md, slips.py, build.py, proof.py and the Lessons page first.
+
+A coach will ask: "Baron fights come late, so isn't this just late games?" We checked: before minute 25 the gap is small, from 25 on it is wide, and after allowing for the minute and the size of the lead it is smaller but still there.
+
+1. build.py: compute, for the league, the share of games lost after "caught before an objective" and after "caught" elsewhere, by when the slip started: before 25:00, 25:00 to 29:59, 30:00 and later. Count a game once per kind and time band.
+2. proof.py: a logistic regression in plain Python (Newton steps, no new packages) on those two kinds: game lost ~ kind + minute + lead before the slip, one row per slip, inputs standardised. To allow for several slips from the same game, get the standard error by resampling whole games 1,000 times with a fixed seed. Report the odds ratio for the kind with its 95% range. Test it on made-up data where you know the answer, and where there is no effect.
+3. Lessons page, under the headline: a small table "Is it just late games?" with the three time bands and counts, then one sentence built from the result: if the 95% range stays above 1, "Partly. At the same minute and the same lead, the odds of losing are still about 1.7 times as high." Otherwise "We can't rule that out."
+4. Wording everywhere: these are things that went together, not proven causes. Never write "costs the game". Write "teams went on to lose 45% of those games".
+5. Numbers in sentences: words up to nine for players and towers, so "two towers", not "2 towers".
+6. Write README.md for a judge: what it does in three sentences, the main lesson with its numbers left as "see the Lessons page", how to run the sample in three commands, how to run the real matches, method, limits, data licence notice (Match data provided by GRID, © GRID eSports GmbH and Riot Games, Inc.; not endorsed by Riot Games, Cloud9, JetBrains or GRID), and that JetBrains Junie wrote the code from docs/junie. Put the same data notice in the page footer.
+Run all tests and rebuild the sample. Don't commit.

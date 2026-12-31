@@ -1,7 +1,8 @@
+import math
 import random
 from datetime import date, timedelta
 
-from holdlead.proof import analyze_proof, split_team_games
+from holdlead.proof import _fit_logistic, analyze_proof, logistic_adjustment, split_team_games
 
 
 def _game(team, number, slips, winner=None, series_id=None):
@@ -105,3 +106,50 @@ def test_permutation_seed_produces_the_same_p_value():
     second = analyze_proof(games, seed=42)["rate"]["p"]
 
     assert first == second
+
+
+def _adjustment_rows(kind_log_odds, game_count, seed):
+    randomizer = random.Random(seed)
+    rows = []
+    for game_number in range(game_count):
+        minute = randomizer.uniform(22, 38)
+        lead = randomizer.uniform(2000, 9000)
+        for kind in ("caught", "caught-objective"):
+            kind_value = int(kind == "caught-objective")
+            logit = (
+                -0.8
+                + kind_log_odds * kind_value
+                + 0.025 * (minute - 30)
+                - 0.00008 * (lead - 5500)
+            )
+            probability = 1 / (1 + math.exp(-logit))
+            rows.append({
+                "game_id": f"game-{game_number}",
+                "kind": kind,
+                "minute": minute,
+                "lead_before": lead,
+                "lost": int(randomizer.random() < probability),
+            })
+    return rows
+
+
+def test_logistic_fit_recovers_a_made_up_known_kind_effect():
+    rows = _adjustment_rows(math.log(1.8), 500, 717)
+
+    result = _fit_logistic(rows)
+
+    assert result is not None
+    assert 1.45 < result["odds_ratio"] < 2.2
+
+
+def test_game_bootstrap_for_made_up_no_effect_includes_one():
+    result = logistic_adjustment(_adjustment_rows(0, 180, 818))
+
+    assert result["available"] is True
+    assert result["rows"] == 360
+    assert result["games"] == 180
+    assert result["resamples"] == 1000
+    assert result["seed"] == 20260403
+    assert result["standard_error"] > 0
+    assert result["lower"] <= 1 <= result["upper"]
+    assert 0.5 < result["odds_ratio"] < 2

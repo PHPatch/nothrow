@@ -6,6 +6,7 @@ from .slips import SLIP_KINDS, find_slips, lead_minutes
 
 SHUFFLES = 10_000
 SEED = 20260403
+BOOTSTRAPS = 1_000
 MINIMUM_LED_GAMES = 15
 MINIMUM_HALF_LED_GAMES = 5
 
@@ -156,6 +157,161 @@ def _question(left, right, seed, threshold, points=None):
     return result
 
 
+def _solve_linear(matrix, vector):
+    size = len(vector)
+    augmented = [list(row) + [value] for row, value in zip(matrix, vector)]
+    for column in range(size):
+        pivot = max(range(column, size), key=lambda row: abs(augmented[row][column]))
+        if abs(augmented[pivot][column]) < 1e-12:
+            return None
+        augmented[column], augmented[pivot] = augmented[pivot], augmented[column]
+        divisor = augmented[column][column]
+        augmented[column] = [value / divisor for value in augmented[column]]
+        for row in range(size):
+            if row == column:
+                continue
+            factor = augmented[row][column]
+            if factor:
+                augmented[row] = [
+                    value - factor * pivot_value
+                    for value, pivot_value in zip(augmented[row], augmented[column])
+                ]
+    return [augmented[row][-1] for row in range(size)]
+
+
+def _fit_logistic(rows):
+    """Fit loss ~ kind + minute + lead with standardized predictors."""
+    if len(rows) < 5:
+        return None
+    raw = [
+        [
+            float(row["kind"] == "caught-objective"),
+            float(row["minute"]),
+            float(row["lead_before"]),
+        ]
+        for row in rows
+    ]
+    means = [sum(row[column] for row in raw) / len(raw) for column in range(3)]
+    scales = [
+        math.sqrt(sum((row[column] - means[column]) ** 2 for row in raw) / len(raw))
+        for column in range(3)
+    ]
+    if any(scale < 1e-12 for scale in scales):
+        return None
+    design = [
+        [1.0] + [(value - means[column]) / scales[column] for column, value in enumerate(row)]
+        for row in raw
+    ]
+    outcomes = [float(bool(row["lost"])) for row in rows]
+    coefficients = [0.0] * 4
+    for _ in range(100):
+        gradient = [0.0] * 4
+        information = [[0.0] * 4 for _ in range(4)]
+        for values, outcome in zip(design, outcomes):
+            linear = max(-30.0, min(30.0, sum(value * coefficient for value, coefficient in zip(values, coefficients))))
+            probability = 1 / (1 + math.exp(-linear))
+            weight = probability * (1 - probability)
+            residual = outcome - probability
+            for left in range(4):
+                gradient[left] += values[left] * residual
+                for right in range(4):
+                    information[left][right] += values[left] * values[right] * weight
+        step = _solve_linear(information, gradient)
+        if step is None:
+            return None
+        maximum_step = max(abs(value) for value in step)
+        if maximum_step > 5:
+            step = [value * 5 / maximum_step for value in step]
+        coefficients = [value + delta for value, delta in zip(coefficients, step)]
+        if max(abs(value) for value in step) < 1e-8:
+            break
+    log_odds = coefficients[1] / scales[0]
+    if not math.isfinite(log_odds) or abs(log_odds) > 700:
+        return None
+    return {"odds_ratio": math.exp(log_odds)}
+
+
+def logistic_adjustment(rows, seed=SEED):
+    """Estimate the adjusted kind odds ratio and game-cluster bootstrap range."""
+    rows = list(rows)
+    games = {}
+    for index, row in enumerate(rows):
+        game_id = row.get("game_id")
+        if game_id is None:
+            game_id = f"__row_{index}"
+        games.setdefault(str(game_id), []).append(row)
+    estimate = _fit_logistic(rows)
+    result = {
+        "available": estimate is not None,
+        "rows": len(rows),
+        "games": len(games),
+        "resamples": BOOTSTRAPS,
+        "successful_resamples": 0,
+        "seed": seed,
+        "odds_ratio": estimate["odds_ratio"] if estimate else None,
+        "standard_error": None,
+        "lower": None,
+        "upper": None,
+    }
+    if estimate is None or len(games) < 2:
+        result["available"] = False
+        return result
+
+    game_rows = list(games.values())
+    randomizer = random.Random(seed)
+    estimates = []
+    for _ in range(BOOTSTRAPS):
+        sample = []
+        for _ in game_rows:
+            sample.extend(game_rows[randomizer.randrange(len(game_rows))])
+        fitted = _fit_logistic(sample)
+        if fitted is not None:
+            estimates.append(fitted["odds_ratio"])
+    result["successful_resamples"] = len(estimates)
+    if len(estimates) < BOOTSTRAPS * 0.8:
+        result["available"] = False
+        return result
+    estimates.sort()
+    log_estimates = [math.log(value) for value in estimates]
+    mean_log_estimate = sum(log_estimates) / len(log_estimates)
+    result["standard_error"] = math.sqrt(
+        sum((value - mean_log_estimate) ** 2 for value in log_estimates) / (len(log_estimates) - 1)
+    )
+
+    def percentile(fraction):
+        position = (len(estimates) - 1) * fraction
+        low = int(position)
+        high = min(low + 1, len(estimates) - 1)
+        remainder = position - low
+        return estimates[low] * (1 - remainder) + estimates[high] * remainder
+
+    result["lower"] = percentile(0.025)
+    result["upper"] = percentile(0.975)
+    return result
+
+
+def analyze_caught_adjustment(games, seed=SEED):
+    rows = []
+    for index, game in enumerate(games):
+        game_id = game.get("game_id")
+        if game_id is None:
+            game_id = game.get("series_id") or f"__game_{index}"
+        for team_id in game.get("teams", {}):
+            team_id = str(team_id)
+            won = game.get("winner") is not None and str(game.get("winner")) == team_id
+            for slip in find_slips(game, team_id):
+                if slip["kind"] not in {"caught-objective", "caught"}:
+                    continue
+                rows.append({
+                    "game_id": str(game_id),
+                    "kind": slip["kind"],
+                    "minute": slip["start"] / 60,
+                    "lead_before": slip["lead_before"],
+                    "lost": int(not won),
+                })
+    return logistic_adjustment(rows, seed=seed)
+
+
 def _point(team, earlier, later, earlier_value, later_value):
     return {
         "team": team["team"],
@@ -267,6 +423,7 @@ def analyze_proof(games, seed=SEED):
     return {
         "seed": seed,
         "shuffles": SHUFFLES,
+        "caught_adjustment": analyze_caught_adjustment(games, seed=seed),
         "minimum_led_games": MINIMUM_LED_GAMES,
         "minimum_half_led_games": MINIMUM_HALF_LED_GAMES,
         "eligible_teams": len(teams),

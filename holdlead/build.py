@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TEAM_FILE_LIMIT = 400_000
 SAMPLE_MINIMUM_GAMES = 5
 LEAD_PERIODS = ((720, 1200, "12-20"), (1200, 1500, "20-25"), (1500, 1800, "25-30"), (1800, None, "30+"))
+SLIP_LOSS_BANDS = ((0, 1500, "Before 25:00"), (1500, 1800, "25:00–29:59"), (1800, None, "30:00 and later"))
 
 
 def _read_games(path):
@@ -58,11 +59,18 @@ def _slip_text(slip):
             taken.append(kind)
     reasons = []
     if deaths:
-        count = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}.get(deaths, f"{deaths:,}")
+        count = {
+            1: "one", 2: "two", 3: "three", 4: "four", 5: "five",
+            6: "six", 7: "seven", 8: "eight", 9: "nine",
+        }.get(deaths, f"{deaths:,}")
         reasons.append(f"{count} {'player' if deaths == 1 else 'players'}")
     reasons.extend(taken)
     if tower_count:
-        reasons.append("a tower" if tower_count == 1 else f"{tower_count} towers")
+        tower_text = {
+            1: "a tower", 2: "two towers", 3: "three towers", 4: "four towers",
+            5: "five towers", 6: "six towers", 7: "seven towers", 8: "eight towers", 9: "nine towers",
+        }.get(tower_count, f"{tower_count:,} towers")
+        reasons.append(tower_text)
     if not reasons:
         loss = "Lost no players or objectives."
     else:
@@ -107,8 +115,9 @@ def _lesson_headline(kind_outcomes):
         and p_value < 0.05
     ):
         text = (
-            "Ahead, and about to fight for Baron or dragon? One player caught there costs the game "
-            f"{objective['loss_share']:.0%} of the time. Caught anywhere else: {caught['loss_share']:.0%}."
+            "After a catch before an objective, teams went on to lose "
+            f"{objective['loss_share']:.0%} of those games ({objective['games_lost']:,} of {objective['games']:,}); "
+            f"after a catch elsewhere, {caught['loss_share']:.0%} ({caught['games_lost']:,} of {caught['games']:,})."
         )
         return {"special": True, "kind": "caught-objective", "p": p_value, "text": text}
 
@@ -132,10 +141,43 @@ def _lesson_headline(kind_outcomes):
         "kind": kind,
         "p": p_value,
         "text": (
-            f"{label} were followed by a loss {outcome['loss_share']:.0%} of the time "
-            f"({outcome['games_lost']:,} of {outcome['games']:,} games; {outcome['slips']:,} slips)."
+            f"{label}: teams went on to lose {outcome['loss_share']:.0%} of those games "
+            f"({outcome['games_lost']:,} of {outcome['games']:,}; {outcome['slips']:,} slips)."
         ),
     }
+
+
+def _slip_time_outcomes(games):
+    result = [
+        {
+            "band": label,
+            **{
+                kind: {"games": 0, "games_lost": 0, "loss_share": 0}
+                for kind in ("caught-objective", "caught")
+            },
+        }
+        for _, _, label in SLIP_LOSS_BANDS
+    ]
+    for game in games:
+        for team_id in game.get("teams", {}):
+            team_id = str(team_id)
+            won = game.get("winner") is not None and str(game.get("winner")) == team_id
+            seen = set()
+            for slip in find_slips(game, team_id):
+                if slip["kind"] not in {"caught-objective", "caught"}:
+                    continue
+                for index, (start, end, _) in enumerate(SLIP_LOSS_BANDS):
+                    if slip["start"] >= start and (end is None or slip["start"] < end):
+                        seen.add((slip["kind"], index))
+                        break
+            for kind, index in seen:
+                result[index][kind]["games"] += 1
+                result[index][kind]["games_lost"] += int(not won)
+    for band in result:
+        for kind in ("caught-objective", "caught"):
+            outcome = band[kind]
+            outcome["loss_share"] = outcome["games_lost"] / outcome["games"] if outcome["games"] else 0
+    return result
 
 
 def _period_summary(games, team_id=None):
@@ -297,11 +339,16 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
         )
         teams.append({**row, "last_game": last_game or None, "file": team_path.name})
 
+    proof = analyze_proof(games)
     index = {
         "league": {**league, "periods": _period_summary(games)},
         "teams": [{**team, "periods": _period_summary(games, team["team"])} for team in teams],
-        "proof": analyze_proof(games),
-        "lessons": {"headline": _lesson_headline(league["kind_outcomes"])},
+        "proof": proof,
+        "lessons": {
+            "headline": _lesson_headline(league["kind_outcomes"]),
+            "time_bands": _slip_time_outcomes(games),
+            "adjusted": proof["caught_adjustment"],
+        },
         "invented": invented,
     }
     index_path = output / "index.json"

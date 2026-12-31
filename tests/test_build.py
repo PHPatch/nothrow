@@ -3,7 +3,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from holdlead.build import TEAM_FILE_LIMIT, _lesson_headline, _slip_text, build_data
+from holdlead.build import TEAM_FILE_LIMIT, _lesson_headline, _slip_text, _slip_time_outcomes, build_data
 from holdlead.feed import read_series
 from holdlead.sample import write_sample
 from holdlead.slips import lead_at
@@ -28,7 +28,11 @@ def test_build_sample_index_and_replay_files(tmp_path):
     assert index["invented"] is True
     assert index["league"]["team"] == "league"
     assert index["proof"]["shuffles"] == 10_000
+    assert index["proof"]["caught_adjustment"]["resamples"] == 1_000
     assert len(index["proof"]["kinds"]) == 5
+    assert [band["band"] for band in index["lessons"]["time_bands"]] == [
+        "Before 25:00", "25:00–29:59", "30:00 and later",
+    ]
     assert index["teams"]
     expected_rows = {row["team"]: row for row in team_table(games)}
     assert all(team["games_led"] >= 5 for team in index["teams"])
@@ -74,8 +78,8 @@ def test_lesson_headline_uses_significant_two_proportion_comparison():
 
     assert headline["special"] is True
     assert headline["p"] < 0.05
-    assert "caught there costs the game 45% of the time" in headline["text"]
-    assert "Caught anywhere else: 28%." in headline["text"]
+    assert "teams went on to lose 45% of those games (45 of 100)" in headline["text"]
+    assert "after a catch elsewhere, 28% (28 of 100)" in headline["text"]
 
 
 def test_lesson_headline_falls_back_to_highest_share_when_difference_is_not_significant():
@@ -93,6 +97,46 @@ def test_lesson_headline_falls_back_to_highest_share_when_difference_is_not_sign
     assert headline["kind"] == "caught"
     assert "Caught elsewhere" in headline["text"]
     assert headline["p"] >= 0.05
+
+
+def test_lesson_time_bands_count_each_team_game_once_per_kind(monkeypatch):
+    games = [
+        {"game_id": "early", "teams": {"blue": {}, "red": {}}, "winner": "red"},
+        {"game_id": "middle", "teams": {"blue": {}, "red": {}}, "winner": "blue"},
+        {"game_id": "late", "teams": {"blue": {}, "red": {}}, "winner": "red"},
+    ]
+    found = {
+        ("early", "blue"): [
+            {"kind": "caught-objective", "start": 1490},
+            {"kind": "caught-objective", "start": 1495},
+        ],
+        ("middle", "blue"): [{"kind": "caught", "start": 1500}],
+        ("late", "blue"): [{"kind": "caught", "start": 1800}],
+    }
+    monkeypatch.setattr(
+        "holdlead.build.find_slips",
+        lambda game, team: found.get((game["game_id"], team), []),
+    )
+
+    outcomes = _slip_time_outcomes(games)
+
+    assert outcomes == [
+        {
+            "band": "Before 25:00",
+            "caught-objective": {"games": 1, "games_lost": 1, "loss_share": 1.0},
+            "caught": {"games": 0, "games_lost": 0, "loss_share": 0},
+        },
+        {
+            "band": "25:00–29:59",
+            "caught-objective": {"games": 0, "games_lost": 0, "loss_share": 0},
+            "caught": {"games": 1, "games_lost": 0, "loss_share": 0.0},
+        },
+        {
+            "band": "30:00 and later",
+            "caught-objective": {"games": 0, "games_lost": 0, "loss_share": 0},
+            "caught": {"games": 1, "games_lost": 1, "loss_share": 1.0},
+        },
+    ]
 
 
 def test_sample_has_eight_teams_sixty_series_and_stays_under_one_megabyte(tmp_path):
@@ -190,6 +234,15 @@ def test_slip_text_describes_a_single_tower_loss_naturally():
     }) == "From 2,332 ahead to 837 ahead. Lost a tower. 1,495 gold in 90 seconds."
 
 
+def test_slip_text_spells_out_player_and_tower_counts_through_nine():
+    assert _slip_text({"lost": 0, "deaths": [{}] * 9, "taken": [{"kind": "tower"}] * 2}) == (
+        "Lost nine players and two towers. 0 gold in 90 seconds."
+    )
+    assert _slip_text({"lost": 0, "deaths": [{}] * 10, "taken": [{"kind": "tower"}] * 10}) == (
+        "Lost 10 players and 10 towers. 0 gold in 90 seconds."
+    )
+
+
 def test_team_slip_data_preserves_series_event_and_stage(tmp_path):
     games = _sample_games(tmp_path)
     output = tmp_path / "data"
@@ -259,4 +312,6 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     assert ".site-header nav { flex: 1 0 100%; justify-content: space-between;" in mobile
     assert 'id="lessons-nav" href="#lessons" aria-current="page">Lessons' in html
     assert 'id="opponent-slips"' in html
+    assert 'id="lesson-time-bands"' in html
+    assert "Match data provided by GRID, © GRID eSports GmbH and Riot Games, Inc.; not endorsed by Riot Games, Cloud9, JetBrains or GRID." in html
     assert "See ${state.team.name}'s" in (ROOT / "web" / "app.js").read_text(encoding="utf-8")
