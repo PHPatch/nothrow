@@ -1,0 +1,98 @@
+import json
+import subprocess
+from pathlib import Path
+
+from holdlead.build import TEAM_FILE_LIMIT, _slip_text, build_data
+from holdlead.feed import read_series
+from holdlead.sample import write_sample
+from holdlead.slips import lead_at
+from holdlead.slips import team_table
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _sample_games(directory):
+    feeds = directory / "feeds"
+    write_sample(feeds)
+    return [game for path in sorted(feeds.glob("*.jsonl")) for game in read_series(path)]
+
+
+def test_build_sample_index_and_replay_files(tmp_path):
+    games = _sample_games(tmp_path)
+    output = tmp_path / "web" / "sample"
+
+    index = build_data(games, output, minimum_games_led=5, replays=2, invented=True)
+
+    assert index["invented"] is True
+    assert index["league"]["team"] == "league"
+    assert index["teams"]
+    expected_rows = {row["team"]: row for row in team_table(games)}
+    assert all(team["games_led"] >= 5 for team in index["teams"])
+    assert [team["rank"] for team in index["teams"]] == list(range(1, len(index["teams"]) + 1))
+    assert [team["rate"] for team in index["teams"]] == sorted(team["rate"] for team in index["teams"])
+
+    for team in index["teams"]:
+        assert team["last_game"] == max(
+            game["date"] for game in games if team["team"] in game["teams"]
+        )
+        assert team["games"] == expected_rows[team["team"]]["games"]
+        path = output / team["file"]
+        assert path.stat().st_size <= TEAM_FILE_LIMIT
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert data["slips"] == sorted(
+            data["slips"], key=lambda slip: (slip["date"] or "", slip["game"] or 0, slip["start"]), reverse=True
+        )
+        replay_slips = [slip for slip in data["slips"] if "frames" in slip]
+        assert len(replay_slips) <= 2
+        assert len({slip["game_id"] for slip in replay_slips}) == len(replay_slips)
+        for slip in data["slips"]:
+            assert {"opponent", "date", "event", "game", "side", "start", "lead_before", "lead_after",
+                    "lost", "kind", "deaths", "taken", "won", "text"} <= slip.keys()
+            assert slip["text"].endswith(".")
+            if "frames" in slip:
+                assert slip["frames"]
+
+
+def test_build_empty_slip_team_and_zero_replays(tmp_path):
+    blue, red = "blue", "red"
+    games = []
+    for number in range(2):
+        games.append({
+            "series_id": f"series-{number}",
+            "game_id": f"game-{number}",
+            "number": number + 1,
+            "date": f"2025-01-0{number + 1}",
+            "teams": {blue: {"name": "Blue", "side": "blue"}, red: {"name": "Red", "side": "red"}},
+            "players": {},
+            "winner": blue,
+            "length": 900,
+            "gold": [[720, 14000, 10000]],
+            "events": [],
+            "pos": [],
+        })
+
+    index = build_data(games, tmp_path / "data", minimum_games_led=2, replays=0)
+    team = next(row for row in index["teams"] if row["team"] == blue)
+    data = json.loads((tmp_path / "data" / team["file"]).read_text(encoding="utf-8"))
+
+    assert data["slips"] == []
+    assert lead_at(games[0], blue, 720) == 4000
+    assert team["games_led"] == 2
+
+
+def test_slip_text_uses_singular_and_plural():
+    assert _slip_text({"lost": 1500, "deaths": [{"name": "A"}], "taken": []}) == (
+        "Lost 1,500 gold in 90 seconds after 1 death."
+    )
+    assert _slip_text({"lost": 2500, "deaths": [{}, {}], "taken": [{"kind": "baron"}]}) == (
+        "Lost 2,500 gold in 90 seconds after 2 deaths and Baron."
+    )
+
+
+def test_core_javascript_node_tests():
+    subprocess.run(
+        ["node", "--test", "tests/core.test.mjs"],
+        cwd=ROOT,
+        check=True,
+    )

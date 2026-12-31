@@ -1,0 +1,217 @@
+import argparse
+import json
+import tempfile
+from pathlib import Path
+from urllib.parse import quote
+
+from .feed import read_series
+from .sample import write_sample
+from .slips import find_slips, replay, team_table
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TEAM_FILE_LIMIT = 400_000
+SAMPLE_MINIMUM_GAMES = 5
+
+
+def _read_games(path):
+    games = []
+    with Path(path).open(encoding="utf-8") as source:
+        for line_number, line in enumerate(source, 1):
+            if line.strip():
+                try:
+                    games.append(json.loads(line))
+                except json.JSONDecodeError as error:
+                    raise ValueError(f"Invalid game JSON on line {line_number} of {path}: {error}") from error
+    return games
+
+
+def _sample_games(directory):
+    feed_directory = directory / "feeds"
+    write_sample(feed_directory)
+    games = []
+    for path in sorted(feed_directory.glob("*.jsonl")):
+        games.extend(read_series(path))
+    return games
+
+
+def _slip_text(slip):
+    deaths = len(slip.get("deaths", []))
+    taken = []
+    for event in slip.get("taken", []):
+        kind = {
+            "baron": "Baron",
+            "dragon": "Dragon",
+            "elder": "Elder dragon",
+            "atakhan": "Atakhan",
+            "herald": "Rift Herald",
+            "tower": "tower",
+        }.get(event.get("kind"), event.get("kind", "objective"))
+        if kind not in taken:
+            taken.append(kind)
+    reasons = []
+    if deaths:
+        reasons.append(f"{deaths} {'death' if deaths == 1 else 'deaths'}")
+    if taken:
+        reasons.append(", ".join(taken))
+    if not reasons:
+        reasons.append("no deaths or objectives taken")
+    return f"Lost {slip['lost']:,} gold in 90 seconds after {' and '.join(reasons)}."
+
+
+def _team_file_name(team_id):
+    return f"team-{quote(str(team_id), safe='-_.')}.json"
+
+
+def _slips_for_team(games, team_id):
+    slips = []
+    matches = {}
+    for game in games:
+        teams = game.get("teams", {})
+        info = teams.get(str(team_id))
+        if not info:
+            continue
+        found_slips = find_slips(game, team_id)
+        if not found_slips:
+            continue
+        opponent_id = next((str(other) for other in teams if str(other) != str(team_id)), None)
+        opponent = teams.get(opponent_id, {}) if opponent_id is not None else {}
+        metadata = {
+            str(player_id): {
+                "name": player.get("name"),
+                "champion": player.get("champion"),
+                "team": str(player.get("team")),
+                "side": teams.get(str(player.get("team")), {}).get("side"),
+            }
+            for player_id, player in game.get("players", {}).items()
+        }
+        team_names = {
+            str(other_id): {"name": other.get("name") or str(other_id), "side": other.get("side")}
+            for other_id, other in teams.items()
+        }
+        game_key = str(game.get("game_id"))
+        matches[game_key] = {"teams": team_names, "players": metadata}
+        for found in found_slips:
+            slip = {
+                "opponent": opponent.get("name") or (opponent_id or "Unknown opponent"),
+                "date": game.get("date"),
+                "event": game.get("series_id"),
+                "game": game.get("number"),
+                "game_id": game.get("game_id"),
+                "side": info.get("side"),
+                "start": found["start"],
+                "lead_before": found["lead_before"],
+                "lead_after": found["lead_after"],
+                "lost": found["lost"],
+                "kind": found["kind"],
+                "deaths": found["deaths"],
+                "taken": found["taken"],
+                "won": found["won"],
+                "text": _slip_text(found),
+                "_game": game,
+            }
+            slips.append(slip)
+    return slips, matches
+
+
+def _encode(data):
+    return (json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n").encode("utf-8")
+
+
+def build_data(games, output_directory, minimum_games_led=10, replays=6, invented=False):
+    """Write the static index and team data for the web app."""
+    if replays < 0:
+        raise ValueError("--replays must be zero or greater")
+
+    output = Path(output_directory)
+    output.mkdir(parents=True, exist_ok=True)
+    rows = team_table(games)
+    league = next(row for row in rows if row["team"] == "league")
+    eligible = [row for row in rows if row["team"] != "league" and row["games_led"] >= minimum_games_led]
+    eligible.sort(key=lambda row: (row["rate"], row["name"].casefold(), str(row["team"])))
+
+    teams = []
+    for rank, row in enumerate(eligible, 1):
+        team_id = str(row["team"])
+        slips, matches = _slips_for_team(games, team_id)
+        slips.sort(key=lambda slip: (slip.get("date") or "", slip.get("game") or 0, slip["start"]), reverse=True)
+
+        candidates = sorted(
+            slips,
+            key=lambda slip: (-slip["lost"], slip.get("date") or "", slip.get("game") or 0, slip["start"]),
+        )
+        distinct = []
+        seen_games = set()
+        if replays:
+            for slip in candidates:
+                game_id = slip.get("game_id")
+                if game_id in seen_games:
+                    continue
+                seen_games.add(game_id)
+                distinct.append((slip, slip["_game"]))
+                if len(distinct) >= replays:
+                    break
+
+        for slip in slips:
+            slip.pop("_game", None)
+
+        team_path = output / _team_file_name(team_id)
+        base = {"team": team_id, "name": row["name"], "games": matches, "slips": slips}
+        payload = _encode(base)
+        if len(payload) >= TEAM_FILE_LIMIT:
+            raise ValueError(f"Team file without replay frames exceeds 400 KB: {team_path}")
+        for slip, game in distinct:
+            frames = replay(game, slip)
+            slip["frames"] = frames
+            candidate_payload = _encode(base)
+            if len(candidate_payload) >= TEAM_FILE_LIMIT:
+                del slip["frames"]
+            else:
+                payload = candidate_payload
+
+        team_path.write_bytes(payload)
+        last_game = max(
+            (game.get("date") or "" for game in games if team_id in game.get("teams", {})),
+            default="",
+        )
+        teams.append({**row, "rank": rank, "last_game": last_game or None, "file": team_path.name})
+
+    index = {"league": league, "teams": teams, "invented": invented}
+    index_path = output / "index.json"
+    index_path.write_bytes(_encode(index))
+    return index
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Build the static Hold the Lead web data.")
+    parser.add_argument("--sample", action="store_true", help="build invented sample data under web/sample")
+    parser.add_argument("--replays", type=int, default=6, help="frames to include for each team's biggest distinct-game drops")
+    parser.add_argument("--input", type=Path, help="normalized games JSONL (defaults to cache/games.jsonl)")
+    parser.add_argument("--output", type=Path, help="output directory (defaults to web/data or web/sample)")
+    args = parser.parse_args(argv)
+    if args.replays < 0:
+        parser.error("--replays must be zero or greater")
+
+    output = args.output or ROOT / "web" / ("sample" if args.sample else "data")
+    if args.sample:
+        with tempfile.TemporaryDirectory(prefix="holdlead-sample-", dir=ROOT) as temporary:
+            games = _sample_games(Path(temporary))
+    else:
+        input_path = args.input or ROOT / "cache" / "games.jsonl"
+        if not input_path.is_file():
+            parser.error(f"normalized games file not found: {input_path} (run holdlead.ingest first)")
+        games = _read_games(input_path)
+
+    result = build_data(
+        games,
+        output,
+        minimum_games_led=SAMPLE_MINIMUM_GAMES if args.sample else 10,
+        replays=args.replays,
+        invented=args.sample,
+    )
+    print(f"Wrote {len(result['teams'])} teams and league summary to {output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
