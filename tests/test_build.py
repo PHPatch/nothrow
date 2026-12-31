@@ -708,7 +708,7 @@ def test_replay_labels_and_card_layout_stay_consistent_with_the_picked_team():
         'card.append(node("small", "episode-picture-note"',
     )
     assert ".lesson-episode-picture .baron-headcount-heading { display: flex;" in css
-    assert "align-items: baseline; justify-content: space-between;" in css
+    assert "flex-direction: column; align-items: flex-start; gap: 10px;" in css
 
 
 def test_one_down_slips_heading_uses_cases():
