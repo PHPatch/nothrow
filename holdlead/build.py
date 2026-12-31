@@ -6,12 +6,13 @@ from urllib.parse import quote
 
 from .feed import read_series
 from .sample import write_sample
-from .slips import find_slips, replay, team_table
+from .slips import LEAD_THRESHOLD, find_slips, lead_at, replay, team_table
 
 
 ROOT = Path(__file__).resolve().parents[1]
 TEAM_FILE_LIMIT = 400_000
 SAMPLE_MINIMUM_GAMES = 5
+LEAD_PERIODS = ((720, 1200, "12-20"), (1200, 1500, "20-25"), (1500, 1800, "25-30"), (1800, None, "30+"))
 
 
 def _read_games(path):
@@ -61,6 +62,41 @@ def _slip_text(slip):
 
 def _team_file_name(team_id):
     return f"team-{quote(str(team_id), safe='-_.')}.json"
+
+
+def _period_summary(games, team_id=None):
+    result = [{"period": label, "slips": 0, "lead_minutes": 0} for _, _, label in LEAD_PERIODS]
+    entries = (
+        (game, str(team))
+        for game in games
+        for team in game.get("teams", {})
+        if team_id is None or str(team) == str(team_id)
+    )
+    for game, team in entries:
+        length = game.get("length", 0)
+        slips = find_slips(game, team)
+        for slip in slips:
+            for index, (start, end, _) in enumerate(LEAD_PERIODS):
+                if slip["start"] >= start and (end is None or slip["start"] < end):
+                    result[index]["slips"] += 1
+                    break
+        for index, (start, period_end, _) in enumerate(LEAD_PERIODS):
+            end = min(length, period_end if period_end is not None else length)
+            if end <= start:
+                continue
+            changes = sorted({row[0] for row in game.get("gold", []) if start < row[0] < end})
+            cursor = start
+            elapsed = 0
+            for change in changes:
+                if lead_at(game, team, cursor) >= LEAD_THRESHOLD:
+                    elapsed += change - cursor
+                cursor = change
+            if lead_at(game, team, cursor) >= LEAD_THRESHOLD:
+                elapsed += end - cursor
+            result[index]["lead_minutes"] += elapsed / 60
+    for period in result:
+        period["rate"] = period["slips"] * 10 / period["lead_minutes"] if period["lead_minutes"] else 0
+    return result
 
 
 def _slips_for_team(games, team_id):
@@ -176,7 +212,11 @@ def build_data(games, output_directory, minimum_games_led=10, replays=6, invente
         )
         teams.append({**row, "rank": rank, "last_game": last_game or None, "file": team_path.name})
 
-    index = {"league": league, "teams": teams, "invented": invented}
+    index = {
+        "league": {**league, "periods": _period_summary(games)},
+        "teams": [{**team, "periods": _period_summary(games, team["team"])} for team in teams],
+        "invented": invented,
+    }
     index_path = output / "index.json"
     index_path.write_bytes(_encode(index))
     return index

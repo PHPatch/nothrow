@@ -1,0 +1,16 @@
+Step 4: two more pages. Read PLAN.md, web/core.js and web/app.js first. Keep the same look.
+
+1. "Practice": one page a coach can print and hand out for the picked team. Title "What to practice". It takes the kind of slip that cost this team the most gold in total (ties: more slips), says how many slips and how much gold, and names up to three example slips with game, time and what happened. Then one drill for that kind, in three short lines: setup, goal, how to score it. Drills by kind:
+   - fight: scrim from a 3,000 gold lead at minute 25, opponent forces a fight at the next objective. Goal: no fight until all five are in place. Point for the leading team each time it takes the objective or walks away with four or more alive.
+   - caught-objective: 90 seconds before Baron or dragon, leading team sets up. Goal: nobody alone past the river. Point lost for each death before the objective appears.
+   - caught: leading team pushes side lanes for five minutes. Goal: no death without a trade. Point lost for each solo death.
+   - objective: opponent starts Baron or dragon at a time the leading team doesn't know. Goal: see it and contest or trade within 10 seconds.
+   - map: leading team plays five minutes without fighting. Goal: lose no more than one tower and keep the lead.
+   Say plainly: "The drill is our suggestion. The slips are from real matches." In sample mode say "from invented matches".
+   If a team has fewer than 5 slips, say there isn't enough to pick one kind, and list what there is.
+   Print: exactly one page on Letter and A4, no navigation, black on white.
+2. "Next opponent": pick your team (default Cloud9 Kia if present) and an opponent. Two plain columns: how often each team lets a lead slip, how many led games each lost, and when in the game the opponent's slips happen (12-20, 20-25, 25-30, 30+ minutes; slips per 10 lead minutes in each, with counts; hide a rate under 20 lead minutes and say too few). One sentence on top, such as "If you fall behind Northgate, keep playing: it lost 7 of 21 games it led. League: 6 of 80." If the opponent is safer than the league, say that a comeback is less likely than usual. Never promise a win.
+   build.py needs the per-period counts.
+3. Navigation: Slips, Practice, Next opponent. The picked team stays the same between pages and in the address (#slips/<id>), and the back button works.
+4. Tests for the choice of kind, ties, too few slips, period edges (exactly 20:00 counts in 20-25), the sentence both ways, and addresses.
+Run all tests. Don't commit.

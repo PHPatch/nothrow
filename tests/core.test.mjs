@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterSlips, formatTime, ledGameBuckets, summarySentence } from "../web/core.js";
+import {
+  addressFor,
+  defaultTeam,
+  filterSlips,
+  formatTime,
+  ledGameBuckets,
+  opponentSentence,
+  parseAddress,
+  periodRate,
+  practiceRecommendation,
+  slipPeriodIndex,
+  summarySentence,
+} from "../web/core.js";
 
 test("formats replay time as minutes and zero-padded seconds", () => {
   assert.equal(formatTime(0), "0:00");
@@ -53,4 +65,85 @@ test("led-game buckets combine wins and losses and handle an empty team", () => 
     { bucket: "1", count: 0, won: 0, lost: 0 },
     { bucket: "2+", count: 0, won: 0, lost: 0 },
   ]);
+});
+
+test("practice picks the highest gold-loss kind, breaking ties by slip count", () => {
+  const slips = [
+    { kind: "fight", lost: 3000 },
+    { kind: "fight", lost: 500 },
+    { kind: "caught", lost: 2000 },
+    { kind: "caught", lost: 2000 },
+    { kind: "objective", lost: 1000 },
+  ];
+  const recommendation = practiceRecommendation(slips);
+  assert.equal(recommendation.kind, "caught");
+  assert.equal(recommendation.count, 2);
+  assert.equal(recommendation.gold, 4000);
+});
+
+test("practice uses slip count when kind totals tie and shows at most three examples", () => {
+  const slips = [
+    { kind: "fight", lost: 3000, game: 1 },
+    { kind: "fight", lost: 1000, game: 2 },
+    { kind: "caught", lost: 2000, game: 3 },
+    { kind: "caught", lost: 2000, game: 4 },
+    { kind: "caught", lost: 0, game: 5 },
+  ];
+  const recommendation = practiceRecommendation(slips);
+  assert.equal(recommendation.kind, "caught");
+  assert.equal(recommendation.gold, 4000);
+  assert.equal(recommendation.count, 3);
+  assert.equal(recommendation.examples.length, 3);
+});
+
+test("practice reports available kinds without choosing when fewer than five slips exist", () => {
+  const recommendation = practiceRecommendation([
+    { kind: "map", lost: 1900 },
+    { kind: "fight", lost: 1700 },
+    { kind: "map", lost: 1500 },
+    { kind: "caught", lost: 1600 },
+  ]);
+  assert.equal(recommendation.enough, false);
+  assert.equal(recommendation.count, 4);
+  assert.deepEqual(recommendation.kinds, [
+    { kind: "fight", count: 1, gold: 1700 },
+    { kind: "caught", count: 1, gold: 1600 },
+    { kind: "map", count: 2, gold: 3400 },
+  ]);
+});
+
+test("slip period boundaries put exactly 20:00 in the 20-25 minute period", () => {
+  assert.equal(slipPeriodIndex(719), -1);
+  assert.equal(slipPeriodIndex(720), 0);
+  assert.equal(slipPeriodIndex(1199), 0);
+  assert.equal(slipPeriodIndex(1200), 1);
+  assert.equal(slipPeriodIndex(1500), 2);
+  assert.equal(slipPeriodIndex(1800), 3);
+  assert.equal(periodRate({ slips: 4, lead_minutes: 19.9 }), null);
+  assert.equal(periodRate({ slips: 4, lead_minutes: 20 }), 2);
+});
+
+test("opponent sentence gives the right warning when the opponent is safer or not", () => {
+  const league = { led_lost: 6, games_led: 80, rate: 0.8 };
+  const safer = opponentSentence({ name: "Northgate", led_lost: 7, games_led: 21, rate: 0.3 }, league);
+  assert.equal(safer, "If you fall behind Northgate, keep playing: it lost 7 of 21 games it led. League: 6 of 80. A comeback is less likely than usual against Northgate.");
+  const notSafer = opponentSentence({ name: "Harbor Five", led_lost: 2, games_led: 18, rate: 1.1 }, league);
+  assert.equal(notSafer, "If you fall behind Harbor Five, keep playing: it lost 2 of 18 games it led. League: 6 of 80.");
+});
+
+test("addresses preserve page, team, opponent, and encoded ids", () => {
+  assert.equal(addressFor("slips", "team north"), "#slips/team%20north");
+  assert.equal(addressFor("practice", "team-northgate"), "#practice/team-northgate");
+  assert.equal(addressFor("opponent", "team-northgate", "team-harbor-five"), "#opponent/team-northgate/team-harbor-five");
+  assert.deepEqual(parseAddress("#opponent/team-northgate/team-harbor-five"), {
+    page: "opponent", team: "team-northgate", opponent: "team-harbor-five",
+  });
+  assert.deepEqual(parseAddress("#practice/team%20north"), {
+    page: "practice", team: "team north", opponent: null,
+  });
+});
+
+test("default team prefers Cloud9 Kia when present", () => {
+  assert.equal(defaultTeam([{ team: "first", name: "First" }, { team: "c9", name: "Cloud9 Kia" }]).team, "c9");
+  assert.equal(defaultTeam([{ team: "first", name: "First" }]).team, "first");
 });

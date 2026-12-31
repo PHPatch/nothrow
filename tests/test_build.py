@@ -81,6 +81,28 @@ def test_build_empty_slip_team_and_zero_replays(tmp_path):
     assert team["games_led"] == 2
 
 
+def test_build_period_slip_counts_put_exactly_twenty_minutes_in_next_period(tmp_path):
+    game = {
+        "teams": {"blue": {"name": "Blue", "side": "blue"}, "red": {"name": "Red", "side": "red"}},
+        "players": {},
+        "winner": "red",
+        "length": 1500,
+        "gold": [[720, 10000, 10000], [1200, 13500, 10000], [1290, 11500, 10000]],
+        "events": [],
+        "pos": [],
+    }
+
+    index = build_data([game], tmp_path / "data", minimum_games_led=0, replays=0)
+    blue = next(team for team in index["teams"] if team["team"] == "blue")
+
+    assert blue["periods"] == [
+        {"period": "12-20", "slips": 0, "lead_minutes": 0, "rate": 0},
+        {"period": "20-25", "slips": 1, "lead_minutes": 1.5, "rate": 10 / 1.5},
+        {"period": "25-30", "slips": 0, "lead_minutes": 0, "rate": 0},
+        {"period": "30+", "slips": 0, "lead_minutes": 0, "rate": 0},
+    ]
+
+
 def test_slip_text_uses_singular_and_plural():
     assert _slip_text({"lost": 1500, "deaths": [{"name": "A"}], "taken": []}) == (
         "Lost 1,500 gold in 90 seconds after 1 death."

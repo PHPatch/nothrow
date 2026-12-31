@@ -11,24 +11,31 @@
   <body>
     <header class="site-header">
       <a class="wordmark" href="./" aria-label="Hold the Lead home">Hold the Lead</a>
-      <nav aria-label="Main navigation"><span aria-current="page">Slips</span></nav>
+      <nav aria-label="Main navigation">
+        <a id="slips-nav" href="#slips" aria-current="page">Slips</a>
+        <a id="practice-nav" href="#practice">Practice</a>
+        <a id="opponent-nav" href="#opponent">Next opponent</a>
+      </nav>
     </header>
 
     <main>
       <div id="sample-notice" class="sample-notice" role="status" hidden>Invented sample data</div>
       <div id="load-error" class="load-error" role="alert" hidden></div>
 
-      <section class="overview" aria-labelledby="page-title">
-        <div class="page-heading">
-          <div>
-            <p class="eyebrow">Hold the Lead</p>
-            <h1 id="page-title">Slips</h1>
-          </div>
-          <label class="team-picker" for="team-picker">
-            <span>Choose a team</span>
-            <select id="team-picker" aria-label="Choose a team"></select>
-          </label>
+      <div class="page-heading">
+        <div>
+          <p class="eyebrow">Hold the Lead</p>
+          <h1 id="page-title">Slips</h1>
         </div>
+        <label class="team-picker" for="team-picker">
+          <span>Choose a team</span>
+          <select id="team-picker" aria-label="Choose a team"></select>
+        </label>
+      </div>
+
+      <div id="slips-page" class="page-view">
+      <section class="overview" aria-labelledby="overview-title">
+        <h2 id="overview-title" class="visually-hidden">Team overview</h2>
 
         <p id="team-summary" class="team-summary" aria-live="polite"></p>
 
@@ -136,6 +143,40 @@
           <div id="slip-list" class="slip-list" aria-live="polite"></div>
         </section>
       </div>
+      </div>
+
+      <section id="practice-page" class="page-view" aria-labelledby="practice-print-title" hidden>
+        <div class="practice-sheet">
+          <h1 id="practice-print-title" class="visually-hidden practice-print-title">What to practice</h1>
+          <p id="practice-summary" class="team-summary"></p>
+          <div id="practice-picked" hidden>
+            <p id="practice-kind-summary" class="practice-kind-summary"></p>
+            <section aria-labelledby="practice-examples-title">
+              <h2 id="practice-examples-title">Example slips</h2>
+              <ol id="practice-examples" class="practice-examples"></ol>
+            </section>
+            <section id="practice-drill" class="drill-card" aria-labelledby="practice-content-title"></section>
+          </div>
+          <div id="practice-insufficient" hidden>
+            <p class="practice-kind-summary">There aren't enough slips to pick one kind. Here is what there is:</p>
+            <ul id="practice-kinds" class="practice-kinds"></ul>
+          </div>
+          <p id="practice-note" class="practice-note"></p>
+        </div>
+      </section>
+
+      <section id="opponent-page" class="page-view" aria-labelledby="page-title" hidden>
+        <div class="opponent-controls">
+          <label for="opponent-picker">Choose an opponent</label>
+          <select id="opponent-picker" aria-label="Choose an opponent"></select>
+        </div>
+        <p id="opponent-summary" class="team-summary"></p>
+        <div id="opponent-columns" class="opponent-columns"></div>
+        <section class="period-section" aria-labelledby="opponent-period-title">
+          <h2 id="opponent-period-title">When the opponent's slips happen</h2>
+          <div id="opponent-periods" class="opponent-periods"></div>
+        </section>
+      </section>
     </main>
   </body>
 </html>
