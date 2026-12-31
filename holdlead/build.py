@@ -1,21 +1,21 @@
 import argparse
 import json
-import math
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
+from .baron import analyze_baron
 from .feed import read_series
 from .proof import analyze_proof
 from .sample import write_sample
-from .slips import LEAD_THRESHOLD, SLIP_KINDS, find_slips, lead_at, replay, team_table
+from .slips import LEAD_THRESHOLD, SLIP_DROP, SLIP_WINDOW, find_slips, lead_at, replay, replay_window, team_table
 
 
 ROOT = Path(__file__).resolve().parents[1]
 TEAM_FILE_LIMIT = 400_000
 SAMPLE_MINIMUM_GAMES = 5
 LEAD_PERIODS = ((720, 1200, "12-20"), (1200, 1500, "20-25"), (1500, 1800, "25-30"), (1800, None, "30+"))
-SLIP_LOSS_BANDS = ((0, 1500, "Before 25:00"), (1500, 1800, "25:00–29:59"), (1800, None, "30:00 and later"))
+SLIP_LEAD_BANDS = ((2000, 3000, "2,000-2,999"), (3000, 5000, "3,000-4,999"), (5000, 8000, "5,000-7,999"), (8000, None, "8,000+"))
 
 
 def _read_games(path):
@@ -90,93 +90,56 @@ def _team_file_name(team_id):
     return f"team-{quote(str(team_id), safe='-_.')}.json"
 
 
-def _two_proportion_p(first_lost, first_games, second_lost, second_games):
-    if not first_games or not second_games:
-        return 1.0
-    pooled = (first_lost + second_lost) / (first_games + second_games)
-    standard_error = math.sqrt(pooled * (1 - pooled) * (1 / first_games + 1 / second_games))
-    if not standard_error:
-        return 1.0
-    z_score = (first_lost / first_games - second_lost / second_games) / standard_error
-    return math.erfc(abs(z_score) / math.sqrt(2))
-
-
-def _lesson_headline(kind_outcomes):
-    objective = kind_outcomes.get("caught-objective", {})
-    caught = kind_outcomes.get("caught", {})
-    p_value = _two_proportion_p(
-        objective.get("games_lost", 0), objective.get("games", 0),
-        caught.get("games_lost", 0), caught.get("games", 0),
-    )
-    if (
-        objective.get("games", 0)
-        and caught.get("games", 0)
-        and objective.get("loss_share", 0) > caught.get("loss_share", 0)
-        and p_value < 0.05
-    ):
-        text = (
-            "Caught just before an objective: teams went on to lose "
-            f"{objective['loss_share']:.0%} of those games ({objective['games_lost']:,} of {objective['games']:,}); "
-            f"caught somewhere else, {caught['loss_share']:.0%} ({caught['games_lost']:,} of {caught['games']:,})."
-        )
-        return {"special": True, "kind": "caught-objective", "p": p_value, "text": text}
-
-    available = [
-        (kind, kind_outcomes.get(kind, {}))
-        for kind in SLIP_KINDS
-        if kind_outcomes.get(kind, {}).get("games", 0)
-    ]
-    if not available:
-        return {"special": False, "kind": None, "p": p_value, "text": "No slip kinds were recorded."}
-    kind, outcome = max(available, key=lambda item: item[1]["loss_share"])
-    label = {
-        "fight": "Lost a fight",
-        "caught-objective": "Caught just before an objective",
-        "caught": "Caught somewhere else",
-        "objective": "Gave up an objective",
-        "map": "Lost map ground",
-    }[kind]
-    return {
-        "special": False,
-        "kind": kind,
-        "p": p_value,
-        "text": (
-            f"{label}: teams went on to lose {outcome['loss_share']:.0%} of those games "
-            f"({outcome['games_lost']:,} of {outcome['games']:,}; {outcome['slips']:,} slips)."
-        ),
-    }
-
-
-def _slip_time_outcomes(games):
-    result = [
-        {
-            "band": label,
-            **{
-                kind: {"games": 0, "games_lost": 0, "loss_share": 0}
-                for kind in ("caught-objective", "caught")
-            },
-        }
-        for _, _, label in SLIP_LOSS_BANDS
-    ]
-    for game in games:
-        for team_id in game.get("teams", {}):
-            team_id = str(team_id)
+def _lead_slip_cells(games):
+    result = []
+    for period_start, period_end, period_label in LEAD_PERIODS:
+        for lead_start, lead_end, lead_label in SLIP_LEAD_BANDS:
+            result.append({
+                "time": period_label,
+                "lead": lead_label,
+                "observations": 0,
+                "slips": 0,
+                "slip_chance": 0,
+                "games": 0,
+                "slip_games": 0,
+                "games_lost": 0,
+                "loss_sample_games": 0,
+                "loss_share": 0,
+                "_observed_games": set(),
+                "_slip_games": set(),
+            })
+    cells = {(cell["time"], cell["lead"]): cell for cell in result}
+    for game_index, game in enumerate(games):
+        length = int(game.get("length", 0) or 0)
+        game_id = str(game.get("game_id") or f"__game_{game_index}")
+        for team in game.get("teams", {}):
+            team_id = str(team)
             won = game.get("winner") is not None and str(game.get("winner")) == team_id
-            seen = set()
-            for slip in find_slips(game, team_id):
-                if slip["kind"] not in {"caught-objective", "caught"}:
+            for second in range(12 * 60, max(12 * 60, length - SLIP_WINDOW + 1), 30):
+                lead = lead_at(game, team_id, second)
+                if lead < LEAD_THRESHOLD:
                     continue
-                for index, (start, end, _) in enumerate(SLIP_LOSS_BANDS):
-                    if slip["start"] >= start and (end is None or slip["start"] < end):
-                        seen.add((slip["kind"], index))
-                        break
-            for kind, index in seen:
-                result[index][kind]["games"] += 1
-                result[index][kind]["games_lost"] += int(not won)
-    for band in result:
-        for kind in ("caught-objective", "caught"):
-            outcome = band[kind]
-            outcome["loss_share"] = outcome["games_lost"] / outcome["games"] if outcome["games"] else 0
+                period = next((label for start, end, label in LEAD_PERIODS if second >= start and (end is None or second < end)), None)
+                band = next((label for start, end, label in SLIP_LEAD_BANDS if lead >= start and (end is None or lead < end)), None)
+                if period is None or band is None:
+                    continue
+                cell = cells[(period, band)]
+                cell["observations"] += 1
+                cell["_observed_games"].add((game_id, team_id))
+                slipped = lead - lead_at(game, team_id, second + SLIP_WINDOW) >= SLIP_DROP
+                if slipped:
+                    cell["slips"] += 1
+                    lost = None if game.get("winner") is None else not won
+                    cell["_slip_games"].add((game_id, team_id, lost))
+    for cell in result:
+        cell["games"] = len(cell.pop("_observed_games"))
+        slipping_games = cell.pop("_slip_games")
+        cell["slip_games"] = len({(game, team) for game, team, _ in slipping_games})
+        known_results = {(game, team, lost) for game, team, lost in slipping_games if lost is not None}
+        cell["loss_sample_games"] = len({(game, team) for game, team, _ in known_results})
+        cell["games_lost"] = sum(lost for _, _, lost in known_results if lost)
+        cell["slip_chance"] = cell["slips"] / cell["observations"] if cell["observations"] else 0
+        cell["loss_share"] = cell["games_lost"] / cell["loss_sample_games"] if cell["loss_sample_games"] else 0
     return result
 
 
@@ -215,16 +178,18 @@ def _period_summary(games, team_id=None):
     return result
 
 
-def _slips_for_team(games, team_id):
+def _slips_for_team(games, team_id, film_game_ids=None):
     slips = []
     matches = {}
+    film_game_ids = film_game_ids or set()
     for game in games:
         teams = game.get("teams", {})
         info = teams.get(str(team_id))
         if not info:
             continue
         found_slips = find_slips(game, team_id)
-        if not found_slips:
+        game_key = str(game.get("game_id"))
+        if not found_slips and game_key not in film_game_ids:
             continue
         opponent_id = next((str(other) for other in teams if str(other) != str(team_id)), None)
         opponent = teams.get(opponent_id, {}) if opponent_id is not None else {}
@@ -241,7 +206,6 @@ def _slips_for_team(games, team_id):
             str(other_id): {"name": other.get("name") or str(other_id), "side": other.get("side")}
             for other_id, other in teams.items()
         }
-        game_key = str(game.get("game_id"))
         matches[game_key] = {
             "teams": team_names,
             "players": metadata,
@@ -275,6 +239,73 @@ def _slips_for_team(games, team_id):
     return slips, matches
 
 
+def _baron_film(games, moments, team_id):
+    game_by_id = {str(game.get("game_id")): game for game in games if game.get("game_id") is not None}
+    found = {}
+    for moment in moments:
+        if moment["team"] != str(team_id) or moment["headcount"] != "4v5" or moment["outcome"] != "opponent":
+            continue
+        key = (moment["game_id"], moment["taken_at"])
+        if key in found:
+            continue
+        game = game_by_id.get(moment["game_id"])
+        if not game:
+            continue
+        team_info = game.get("teams", {}).get(str(team_id), {})
+        opponent_id = next((str(other) for other in game.get("teams", {}) if str(other) != str(team_id)), None)
+        opponent = game.get("teams", {}).get(opponent_id, {}) if opponent_id else {}
+        taken_at = moment["taken_at"]
+        found[key] = {
+            "opponent": opponent.get("name") or opponent_id or "Unknown opponent",
+            "date": game.get("date"),
+            "event": game.get("event") or game.get("series_id"),
+            "stage": game.get("stage"),
+            "game": game.get("number"),
+            "game_id": game.get("game_id"),
+            "side": team_info.get("side"),
+            "start": taken_at,
+            "taken_at": taken_at,
+            "lead_before": moment["lead"],
+            "lead_after": moment["lead"],
+            "lost": 0,
+            "kind": "baron-down",
+            "deaths": [],
+            "taken": [{"t": taken_at, "kind": "baron", "team": opponent_id}],
+            "won": game.get("winner") is not None and str(game.get("winner")) == str(team_id),
+            "text": f"{opponent.get('name') or opponent_id or 'The opponent'} took Baron at {taken_at // 60}:{taken_at % 60:02d} while this team had four alive against five.",
+            "_game": game,
+        }
+    film = sorted(found.values(), key=lambda item: (item.get("date") or "", item.get("game") or 0, item["taken_at"]), reverse=True)
+    for item in film[:3]:
+        item["frames"] = replay_window(
+            item.pop("_game"),
+            max(0, item["taken_at"] - 75),
+            item["taken_at"] + 15,
+            interval=6,
+        )
+    for item in film[3:]:
+        item.pop("_game", None)
+    return film
+
+
+def _baron_headcounts(moments):
+    result = {}
+    for headcount in ("5v5", "4v5", "5v4"):
+        rows = [moment for moment in moments if moment["headcount"] == headcount]
+        opponent_takes = sum(moment["outcome"] == "opponent" for moment in rows)
+        leader_takes = sum(moment["outcome"] == "leader" for moment in rows)
+        result[headcount] = {
+            "moments": len(rows),
+            "games": len({moment["game_id"] for moment in rows}),
+            "opponent_takes": opponent_takes,
+            "leader_takes": leader_takes,
+            "nobody": sum(moment["outcome"] == "nobody" for moment in rows),
+            "opponent_rate": opponent_takes / len(rows) if rows else 0,
+            "leader_rate": leader_takes / len(rows) if rows else 0,
+        }
+    return result
+
+
 def _encode(data):
     return (json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n").encode("utf-8")
 
@@ -289,6 +320,8 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
     output = Path(output_directory)
     output.mkdir(parents=True, exist_ok=True)
     rows = team_table(games)
+    baron_analysis = analyze_baron(games)
+    baron_moments = baron_analysis["moments"]
     league = next(row for row in rows if row["team"] == "league")
     eligible = [row for row in rows if row["team"] != "league" and row["games_led"] >= minimum_games_led]
     eligible.sort(key=lambda row: (row["name"].casefold(), str(row["team"])))
@@ -296,8 +329,14 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
     teams = []
     for row in eligible:
         team_id = str(row["team"])
-        slips, matches = _slips_for_team(games, team_id)
+        team_film_moments = [
+            moment for moment in baron_moments
+            if moment["team"] == team_id and moment["headcount"] == "4v5" and moment["outcome"] == "opponent"
+        ]
+        film_game_ids = {moment["game_id"] for moment in team_film_moments}
+        slips, matches = _slips_for_team(games, team_id, film_game_ids)
         slips.sort(key=lambda slip: (slip.get("date") or "", slip.get("game") or 0, slip["start"]), reverse=True)
+        film = _baron_film(games, baron_moments, team_id)
 
         candidates = sorted(
             slips,
@@ -319,10 +358,21 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
             slip.pop("_game", None)
 
         team_path = output / _team_file_name(team_id)
-        base = {"team": team_id, "name": row["name"], "games": matches, "slips": slips}
+        base = {"team": team_id, "name": row["name"], "games": matches, "slips": slips, "baron_film": film}
+        film_frames = [(item, item.pop("frames")) for item in film if "frames" in item]
+        replay_game_ids = {str(slip.get("game_id")) for slip, _ in distinct}
+        replay_game_ids.update(str(item.get("game_id")) for item, _ in film_frames)
+        base["games"] = {game_id: match for game_id, match in matches.items() if game_id in replay_game_ids}
         payload = _encode(base)
         if len(payload) >= TEAM_FILE_LIMIT:
             raise ValueError(f"Team file without replay frames exceeds 400 KB: {team_path}")
+        for item, frames in film_frames:
+            item["frames"] = frames
+            candidate_payload = _encode(base)
+            if len(candidate_payload) >= TEAM_FILE_LIMIT:
+                del item["frames"]
+            else:
+                payload = candidate_payload
         for slip, game in distinct:
             frames = replay(game, slip)
             slip["frames"] = frames
@@ -337,17 +387,23 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
             (game.get("date") or "" for game in games if team_id in game.get("teams", {})),
             default="",
         )
-        teams.append({**row, "last_game": last_game or None, "file": team_path.name})
+        team_moments = [moment for moment in baron_moments if moment["team"] == team_id]
+        teams.append({
+            **row,
+            "baron_headcounts": _baron_headcounts(team_moments),
+            "last_game": last_game or None,
+            "file": team_path.name,
+        })
 
     proof = analyze_proof(games)
+    baron_public = {key: value for key, value in baron_analysis.items() if key != "moments"}
     index = {
         "league": {**league, "periods": _period_summary(games)},
         "teams": [{**team, "periods": _period_summary(games, team["team"])} for team in teams],
         "proof": proof,
         "lessons": {
-            "headline": _lesson_headline(league["kind_outcomes"]),
-            "time_bands": _slip_time_outcomes(games),
-            "adjusted": proof["caught_adjustment"],
+            "baron": baron_public,
+            "lead_slips": _lead_slip_cells(games),
         },
         "invented": invented,
     }

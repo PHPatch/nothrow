@@ -310,8 +310,9 @@ test("map player descriptions expose names, teams, and alive state as text", () 
 
 test("slip kinds use coach-facing labels instead of internal category names", () => {
   assert.equal(slipKindLabel("fight"), "Lost a fight");
-  assert.equal(slipKindLabel("caught-objective"), "Caught just before an objective");
+  assert.equal(slipKindLabel("caught-objective"), "Caught, then lost an objective");
   assert.equal(slipKindLabel("objective"), "Gave up an objective");
-  assert.equal(slipKindLabel("caught"), "Caught somewhere else");
+  assert.equal(slipKindLabel("caught"), "Caught, nothing else lost");
   assert.equal(slipKindLabel("map"), "Lost map ground");
+  assert.equal(slipKindLabel("baron-down"), "Baron, a player down");
 });

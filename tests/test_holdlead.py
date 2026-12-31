@@ -169,6 +169,25 @@ def test_read_series_records_each_players_first_known_position(tmp_path):
     ]
 
 
+def test_read_series_records_player_respawns_for_alive_snapshots(tmp_path):
+    path = tmp_path / "respawn.jsonl"
+    write_feed(path, [
+        envelope("series-respawn", "series-started-game", state("game-1", 1500, two_teams())),
+        envelope(
+            "series-respawn",
+            "game-respawned-player",
+            state("game-1", 1510, two_teams()),
+            target={"id": "b1"},
+            date="2025-04-03T12:25:10Z",
+        ),
+        envelope("series-respawn", "team-won-game", actor={"id": "blue-id"}, target={"id": "game-1"}, date="2025-04-03T12:25:30Z"),
+    ])
+
+    game = read_series(path)[0]
+
+    assert {"t": 1510, "kind": "respawn", "player": "b1"} in game["events"]
+
+
 def test_pause_keeps_game_clock_stopped_for_events_without_a_clock(tmp_path):
     path = tmp_path / "paused.jsonl"
     game_state = state("game-1", 900, two_teams())

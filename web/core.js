@@ -335,10 +335,11 @@ export function describeMapPlayers(frame, players = {}, teams = {}, studiedTeam 
 export function slipKindLabel(kind) {
   const labels = {
     fight: "Lost a fight",
-    "caught-objective": "Caught just before an objective",
+    "caught-objective": "Caught, then lost an objective",
     objective: "Gave up an objective",
-    caught: "Caught somewhere else",
+    caught: "Caught, nothing else lost",
     map: "Lost map ground",
+    "baron-down": "Baron, a player down",
   };
   return labels[kind] || String(kind || "unknown").replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }

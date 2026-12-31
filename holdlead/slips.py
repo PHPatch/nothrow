@@ -304,7 +304,12 @@ def replay(game, slip):
     """Return 3-second frames from 15 seconds before through 10 seconds after a slip."""
     start = slip["start"]
     end = start + SLIP_WINDOW + 10
-    frame_times = list(range(max(0, start - 15), end + 1, 3))
+    return replay_window(game, max(0, start - 15), end)
+
+
+def replay_window(game, start, end, interval=3):
+    """Return frames across an inclusive replay window."""
+    frame_times = list(range(max(0, start), end + 1, interval))
     if frame_times and frame_times[-1] != end:
         frame_times.append(end)
     positions = {player: [] for player in game.get("players", {})}

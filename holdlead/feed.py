@@ -212,6 +212,11 @@ def _event_record(event, second, game):
             record["at"] = {key: position[key] for key in ("x", "y") if key in position}
         return record
 
+    if event_type == "game-respawned-player":
+        player_id = _id(target.get("id") or target_state.get("id"))
+        if player_id is not None:
+            return {"t": second, "kind": "respawn", "player": player_id}
+
     if event_type in {"player-destroyed-tower", "team-destroyed-tower"}:
         tower_id = _id(target.get("id") or target_state.get("id"))
         if team_id is None and event_type == "team-destroyed-tower":

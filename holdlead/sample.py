@@ -1,6 +1,5 @@
 import csv
 import json
-import random
 from datetime import datetime, timedelta, timezone
 from itertools import combinations
 from pathlib import Path
@@ -56,6 +55,8 @@ def _gold_lead(series_number, team_a, team_b, minute, game_number=1):
         lead = 300 - (minute - 19) * 520
     elif kind:
         lead = 300 + (minute - 19) * 950
+    elif minute >= 25:
+        lead = 3500 + (minute - 25) * 350
     else:
         lead = 3600 + (minute - 18) * 100
     return direction * lead
@@ -69,12 +70,12 @@ def _position(side, player_index, second):
     return 14600 - min(minute, 25) * 160 - player_index * 170 - step * 19, 14500 - min(minute, 25) * 95 - player_index * 210
 
 
-def _player_state(team_id, side, index, second):
+def _player_state(team_id, side, index, second, alive_override=True):
     name = TEAMS[team_id][1][index]
     player_id = f"{team_id}-player-{index + 1}"
     position_second = 840 if index == 0 and 840 <= second < 960 else second
     x, y = _position(side, index, position_second)
-    alive = not (index == 0 and 840 <= second < 960)
+    alive = alive_override and not (index == 0 and 840 <= second < 960)
     return {
         "id": player_id,
         "name": name,
@@ -171,8 +172,12 @@ def _extra_events(series_number, game_number, team_a, team_b, second, game_id):
                 {"type": "tower", "id": f"{lost_side}-turret-top-1"},
             )
         )
-    if second == 1320:
-        events.append(_event(f"{game_id}-baron", "player-completed-slayBaron", _actor(taker, 0)))
+    if second == 1620:
+        leading_team = team_a if (series_number + game_number) % 2 == 0 else team_b
+        mode = (series_number + game_number) % 3
+        trailing_team = team_b if leading_team == team_a else team_a
+        baron_taker = trailing_team if mode == 1 else leading_team
+        events.append(_event(f"{game_id}-baron", "player-completed-slayBaron", _actor(baron_taker, 0)))
     if second == 1680 and series_number % 2 == 0:
         events.append(_event(f"{game_id}-elder", "player-completed-slayElderDragon", _actor(taker, 4)))
     if second == 1500 and series_number % 3 == 0:
@@ -196,6 +201,10 @@ def _game_events(series_number, game_number, team_a, team_b, duration_minutes, p
         minute = second // 60
         base_gold = 6500 + second * 28
         lead = _gold_lead(series_number, team_a, team_b, minute, game_number)
+        leading_team = team_a if (series_number + game_number) % 2 == 0 else team_b
+        trailing_team = team_b if leading_team == team_a else team_a
+        headcount_mode = (series_number + game_number) % 3
+        down_team = leading_team if headcount_mode == 1 else trailing_team if headcount_mode == 2 else None
         blue_gold = base_gold + lead // 2
         red_gold = base_gold - lead // 2
         state_teams = []
@@ -206,7 +215,16 @@ def _game_events(series_number, game_number, team_a, team_b, duration_minutes, p
                     "name": TEAMS[team_id][0],
                     "side": side,
                     "totalMoneyEarned": total_gold,
-                    "players": [_player_state(team_id, side, player_index, second) for player_index in range(5)],
+                    "players": [
+                        _player_state(
+                            team_id,
+                            side,
+                            player_index,
+                            second,
+                            alive_override=not (team_id == down_team and player_index == 0 and 1500 <= second < 1620),
+                        )
+                        for player_index in range(5)
+                    ],
                 }
             )
 
@@ -257,7 +275,6 @@ def write_sample(folder):
     """Write the fixed, invented JSONL series feeds used by examples and tests."""
     destination = Path(folder)
     destination.mkdir(parents=True, exist_ok=True)
-    randomizer = random.Random(SEED)
     pairs = list(combinations(TEAMS, 2))
     assignments = pairs * 2 + [
         ("team-northgate", "team-harbor-five"),
@@ -270,7 +287,7 @@ def write_sample(folder):
     for series_number, (team_a, team_b) in enumerate(assignments, 1):
         envelopes = []
         for game_number in (1, 2):
-            duration = randomizer.randint(23, 28)
+            duration = 28
             envelopes.extend(
                 _game_events(series_number, game_number, team_a, team_b, duration, pause=series_number == 6 and game_number == 1)
             )

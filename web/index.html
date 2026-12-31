@@ -15,7 +15,7 @@
       <nav aria-label="Main navigation">
         <a id="lessons-nav" href="#lessons" aria-current="page">Lessons</a>
         <a id="slips-nav" href="#slips">Slips</a>
-        <a id="practice-nav" href="#practice">Practice</a>
+        <a id="practice-nav" href="#practice">Film session</a>
         <a id="opponent-nav" href="#opponent">Next opponent</a>
         <a id="proof-nav" href="#proof">Proof</a>
       </nav>
@@ -37,29 +37,36 @@
       </div>
 
       <section id="lessons-page" class="page-view lessons-page" aria-labelledby="page-title">
-        <p id="lessons-headline" class="team-summary" aria-live="polite"></p>
+        <h2 id="lessons-headline" class="lesson-main-headline" aria-live="polite"></h2>
+        <div id="lesson-baron-copy" class="lesson-baron-copy"></div>
+        <div id="lesson-baron-picture" class="lesson-baron-picture" role="group" aria-label="Baron takes within 90 seconds by alive players"></div>
+        <div id="lesson-film-action" class="lesson-film-action"></div>
         <section class="late-game-check" aria-labelledby="late-game-title">
           <h2 id="late-game-title">Is it just late games?</h2>
+          <p id="lesson-time-sentence" class="lesson-time-sentence"></p>
+        </section>
+        <section class="lead-slip-section" aria-labelledby="lead-slip-title">
+          <h2 id="lead-slip-title">When leads slip</h2>
+          <p id="lesson-slip-sentence" class="lesson-slip-sentence"></p>
           <div class="late-game-table-wrap">
-            <table class="late-game-table">
+            <table class="lead-slip-table">
               <thead>
                 <tr>
-                  <th scope="col">Slip starts</th>
-                  <th scope="col">Caught before an objective</th>
-                  <th scope="col">Caught elsewhere</th>
+                  <th scope="col">Game time</th>
+                  <th scope="col">2,000-2,999</th>
+                  <th scope="col">3,000-4,999</th>
+                  <th scope="col">5,000-7,999</th>
+                  <th scope="col">8,000+</th>
                 </tr>
               </thead>
-              <tbody id="lesson-time-bands"></tbody>
+              <tbody id="lesson-slip-table"></tbody>
             </table>
           </div>
-          <p id="lesson-adjusted" class="lesson-adjusted" aria-live="polite"></p>
-          <p id="lesson-adjusted-details" class="lesson-adjusted-details"></p>
         </section>
-        <div id="lesson-kinds" class="lesson-kinds"></div>
-        <p class="lessons-note">League-wide, 2025 and 2026. A slip already means lost gold, so compare the kinds with each other, not with winning.</p>
-        <section class="lesson-bucket-section" aria-labelledby="lesson-bucket-title">
-          <h2 id="lesson-bucket-title">Led games by number of slips</h2>
-          <div id="lessons-buckets" class="bucket-row"></div>
+        <section class="lesson-kind-section" aria-labelledby="lesson-kind-title">
+          <h2 id="lesson-kind-title">Kinds of slip</h2>
+          <div id="lesson-kinds" class="lesson-kinds"></div>
+          <p class="lessons-note">These names describe what happened in the 90 seconds, so they can't be used as a warning.</p>
         </section>
       </section>
 
@@ -149,10 +156,11 @@
             <select id="kind-filter">
               <option value="all">All kinds</option>
               <option value="fight">Lost a fight</option>
-              <option value="caught-objective">Caught just before an objective</option>
-              <option value="caught">Caught somewhere else</option>
+              <option value="caught-objective">Caught, then lost an objective</option>
+              <option value="caught">Caught, nothing else lost</option>
               <option value="objective">Gave up an objective</option>
               <option value="map">Lost map ground</option>
+              <option value="baron-down">Baron, a player down</option>
             </select>
             <label class="check-filter" for="lost-filter"><input id="lost-filter" type="checkbox"> Games we lost</label>
           </div>
@@ -164,21 +172,21 @@
       <section id="practice-page" class="page-view" aria-labelledby="practice-print-title" hidden>
         <button id="practice-print" class="button-secondary practice-print-button" type="button">Print this page</button>
         <div class="practice-sheet">
-          <h1 id="practice-print-title" class="visually-hidden practice-print-title">What to practice</h1>
+          <h1 id="practice-print-title" class="visually-hidden practice-print-title">Film session</h1>
           <p id="practice-summary" class="team-summary"></p>
-          <div id="practice-picked" hidden>
-          <p id="practice-kind-summary" class="practice-kind-summary"></p>
-            <p id="practice-league-summary" class="practice-league-summary"></p>
-            <section aria-labelledby="practice-examples-title">
-              <h2 id="practice-examples-title">Example slips</h2>
-              <ol id="practice-examples" class="practice-examples"></ol>
-            </section>
-            <section id="practice-drill" class="drill-card" aria-labelledby="practice-content-title"></section>
-          </div>
-          <div id="practice-insufficient" hidden>
-            <p class="practice-kind-summary">There aren't enough slips to pick one kind. Here is what there is:</p>
-            <ul id="practice-kinds" class="practice-kinds"></ul>
-          </div>
+          <section aria-labelledby="practice-baron-title">
+            <h2 id="practice-baron-title">Baron lesson</h2>
+            <div id="practice-baron-counts" class="practice-baron-counts"></div>
+          </section>
+          <section aria-labelledby="practice-baron-film-title">
+            <h2 id="practice-baron-film-title">Baron film</h2>
+            <div id="practice-baron-film" class="practice-film-list"></div>
+          </section>
+          <section aria-labelledby="practice-slips-title">
+            <h2 id="practice-slips-title">Three slips to review</h2>
+            <div id="practice-slips" class="practice-film-list"></div>
+          </section>
+          <section id="practice-drill" class="drill-card" aria-labelledby="practice-content-title"></section>
           <p id="practice-note" class="practice-note"></p>
         </div>
       </section>

@@ -3,7 +3,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from holdlead.build import TEAM_FILE_LIMIT, _lesson_headline, _slip_text, _slip_time_outcomes, build_data
+from holdlead.build import TEAM_FILE_LIMIT, _lead_slip_cells, _slip_text, build_data
 from holdlead.feed import read_series
 from holdlead.sample import write_sample
 from holdlead.slips import lead_at
@@ -30,11 +30,14 @@ def test_build_sample_index_and_replay_files(tmp_path):
     assert index["proof"]["shuffles"] == 10_000
     assert index["proof"]["random_splits"] == 1_000
     assert index["proof"]["slip_rate_power"]["simulations"] == 2_000
-    assert index["proof"]["caught_adjustment"]["resamples"] == 1_000
+    assert "caught_adjustment" not in index["proof"]
     assert len(index["proof"]["kinds"]) == 5
-    assert [band["band"] for band in index["lessons"]["time_bands"]] == [
-        "Before 25:00", "25:00–29:59", "30:00 and later",
-    ]
+    assert list(index["lessons"]["baron"]["by_time"]) == ["before 25", "25 to 30", "30 on"]
+    for headcount in ("5v5", "4v5", "5v4"):
+        assert index["lessons"]["baron"]["headcounts"][headcount]["moments"] >= 10
+        assert index["lessons"]["baron"]["headcounts"][headcount]["games"] >= 10
+    assert index["lessons"]["baron"]["headcounts"]["4v5"]["opponent_takes"] >= 10
+    assert index["lessons"]["baron"]["headcounts"]["5v4"]["leader_takes"] >= 10
     assert index["teams"]
     expected_rows = {row["team"]: row for row in team_table(games)}
     assert all(team["games_led"] >= 5 for team in index["teams"])
@@ -65,80 +68,33 @@ def test_build_sample_index_and_replay_files(tmp_path):
             assert slip["text"].endswith(".")
             if "frames" in slip:
                 assert slip["frames"]
+        for clip in data["baron_film"]:
+            if "frames" in clip:
+                assert clip["frames"][0]["t"] == max(0, clip["taken_at"] - 75)
+                assert clip["frames"][-1]["t"] == clip["taken_at"] + 15
+                assert any(event["kind"] == "baron" for frame in clip["frames"] for event in frame["events"])
+        assert sum("frames" in clip for clip in data["baron_film"]) <= 3
 
 
-def test_lesson_headline_uses_significant_two_proportion_comparison():
-    outcomes = {
-        "fight": {"slips": 250, "games": 200, "games_lost": 80, "loss_share": 0.4},
-        "caught-objective": {"slips": 300, "games": 100, "games_lost": 45, "loss_share": 0.45},
-        "caught": {"slips": 250, "games": 100, "games_lost": 28, "loss_share": 0.28},
-        "objective": {"slips": 250, "games": 100, "games_lost": 38, "loss_share": 0.38},
-        "map": {"slips": 210, "games": 100, "games_lost": 12, "loss_share": 0.12},
+def test_lead_slip_cells_count_30_second_moments_and_unique_lost_games():
+    record = {
+        "game_id": "slipping-game",
+        "teams": {"blue": {"side": "blue"}, "red": {"side": "red"}},
+        "winner": "red",
+        "length": 900,
+        "gold": [[720, 14000, 10000], [810, 12000, 10000]],
     }
 
-    headline = _lesson_headline(outcomes)
+    cells = _lead_slip_cells([record])
+    cell = next(item for item in cells if item["time"] == "12-20" and item["lead"] == "3,000-4,999")
 
-    assert headline["special"] is True
-    assert headline["p"] < 0.05
-    assert "Caught just before an objective: teams went on to lose 45% of those games (45 of 100)" in headline["text"]
-    assert "caught somewhere else, 28% (28 of 100)" in headline["text"]
-
-
-def test_lesson_headline_falls_back_to_highest_share_when_difference_is_not_significant():
-    outcomes = {
-        "fight": {"slips": 10, "games": 10, "games_lost": 2, "loss_share": 0.2},
-        "caught-objective": {"slips": 10, "games": 10, "games_lost": 3, "loss_share": 0.3},
-        "caught": {"slips": 10, "games": 10, "games_lost": 4, "loss_share": 0.4},
-        "objective": {"slips": 10, "games": 10, "games_lost": 1, "loss_share": 0.1},
-        "map": {"slips": 10, "games": 10, "games_lost": 0, "loss_share": 0},
-    }
-
-    headline = _lesson_headline(outcomes)
-
-    assert headline["special"] is False
-    assert headline["kind"] == "caught"
-    assert "Caught somewhere else" in headline["text"]
-    assert headline["p"] >= 0.05
-
-
-def test_lesson_time_bands_count_each_team_game_once_per_kind(monkeypatch):
-    games = [
-        {"game_id": "early", "teams": {"blue": {}, "red": {}}, "winner": "red"},
-        {"game_id": "middle", "teams": {"blue": {}, "red": {}}, "winner": "blue"},
-        {"game_id": "late", "teams": {"blue": {}, "red": {}}, "winner": "red"},
-    ]
-    found = {
-        ("early", "blue"): [
-            {"kind": "caught-objective", "start": 1490},
-            {"kind": "caught-objective", "start": 1495},
-        ],
-        ("middle", "blue"): [{"kind": "caught", "start": 1500}],
-        ("late", "blue"): [{"kind": "caught", "start": 1800}],
-    }
-    monkeypatch.setattr(
-        "holdlead.build.find_slips",
-        lambda game, team: found.get((game["game_id"], team), []),
-    )
-
-    outcomes = _slip_time_outcomes(games)
-
-    assert outcomes == [
-        {
-            "band": "Before 25:00",
-            "caught-objective": {"games": 1, "games_lost": 1, "loss_share": 1.0},
-            "caught": {"games": 0, "games_lost": 0, "loss_share": 0},
-        },
-        {
-            "band": "25:00–29:59",
-            "caught-objective": {"games": 0, "games_lost": 0, "loss_share": 0},
-            "caught": {"games": 1, "games_lost": 0, "loss_share": 0.0},
-        },
-        {
-            "band": "30:00 and later",
-            "caught-objective": {"games": 0, "games_lost": 0, "loss_share": 0},
-            "caught": {"games": 1, "games_lost": 1, "loss_share": 1.0},
-        },
-    ]
+    assert cell["observations"] == 3
+    assert cell["slips"] == 3
+    assert cell["slip_chance"] == 1
+    assert cell["slip_games"] == 1
+    assert cell["games_lost"] == 1
+    assert cell["loss_sample_games"] == 1
+    assert cell["loss_share"] == 1
 
 
 def test_sample_has_eight_teams_sixty_series_and_stays_under_one_megabyte(tmp_path):
@@ -281,16 +237,18 @@ def test_wide_replay_uses_normal_flow_and_keeps_controls_reachable():
     assert "Lead-loss moments" not in html
 
 
-def test_practice_replay_links_print_button_and_shared_favicon_are_present():
+def test_film_session_replay_links_print_button_and_shared_favicon_are_present():
     css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
 
     assert 'id="practice-print"' in html
-    assert 'id="practice-league-summary"' in html
+    assert 'id="practice-baron-counts"' in html
+    assert 'id="practice-baron-film"' in html
     assert '$("#practice-print")' in app and "window.print()" in app
-    assert "practiceLeagueSentence(recommendation.kind" in app
-    assert "replayLink.href = addressFor(\"slips\"" in app
+    assert 'kind: "baron-down"' in app
+    assert "link.href = addressFor(\"slips\"" in app
+    assert "Our suggestion, the same for every team." in app
     assert 'Can we tell which teams will let leads slip? Not from this data.' in app
     assert "ways of splitting each team's matches" in app
     assert "it is not a confidence interval" in app
@@ -337,12 +295,13 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in css
     tablet = css.split("@media (max-width: 900px) {", 1)[1].split("\n}", 1)[0]
     mobile = css.split("@media (max-width: 560px) {", 1)[1].split("\n}", 1)[0]
-    assert ".lesson-card { grid-template-columns: minmax(140px, 0.8fr)" in tablet
+    assert ".baron-headcount-row { grid-template-columns: minmax(150px, 0.8fr)" in tablet
     assert ".lesson-card { grid-template-columns: minmax(0, 1fr);" in mobile
     assert ".site-header { min-height: 64px; flex-wrap: wrap;" in mobile
     assert ".site-header nav { flex: 1 0 100%; justify-content: space-between;" in mobile
     assert 'id="lessons-nav" href="#lessons" aria-current="page">Lessons' in html
     assert 'id="opponent-slips"' in html
-    assert 'id="lesson-time-bands"' in html
+    assert 'id="lesson-slip-table"' in html
+    assert 'id="lesson-baron-picture"' in html
     assert "Match data provided by GRID, © GRID eSports GmbH and Riot Games, Inc.; not endorsed by Riot Games, Cloud9, JetBrains or GRID." in html
     assert "See ${state.team.name}'s" in (ROOT / "web" / "app.js").read_text(encoding="utf-8")

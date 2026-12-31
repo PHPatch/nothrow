@@ -1,12 +1,16 @@
 # Hold the Lead
 
-Hold the Lead is a browser-based film-review tool for League of Legends teams that spots moments when a gold lead shrank sharply and helps coaches replay them. It summarizes league-wide slip patterns and builds practice suggestions from normalized GRID match feeds. It is for review, not prediction: the results describe things that went together, not proven causes.
+Hold the Lead is a browser-based film-review tool for League of Legends teams that spots moments when a gold lead shrank sharply and helps coaches replay them. It summarizes league-wide patterns and offers a fixed Baron practice drill from normalized GRID match feeds. It is for review, not prediction: the results describe things that went together, not proven causes.
 
 ## Main lesson
 
-The gap between catches before an objective and catches elsewhere is partly about when they happened, but the adjusted association is still shown on the Lessons page. Counts and effect estimates: see the Lessons page.
+Ahead with Baron up? Count heads first.
 
-## An idea we dropped
+With all ten alive, the opponent takes Baron within 90 seconds 6% of the time. With one of yours dead, 16%. Catch one of theirs first and you take it 49% of the time, not 24%. After 30:00, the opponent takes Baron 11% of the time at 5v5 and 33% at 4v5. The minute-and-lead-adjusted Mantel–Haenszel odds ratio is about 2.8 (95% game-resample range 2.1–3.5); the direction also holds by season. The Lessons page shows counts and the lead-slip grid.
+
+## Ideas we dropped
+
+Our first lesson treated catches before an objective as a warning. A strict review found it used hindsight: that category only counted catches followed by the opponent taking the objective, which a coach could not know at the catch. Rechecking with only catch-time information removed the effect, so we replaced it with a forward-looking Baron lesson.
 
 We planned to predict which opponents would throw away leads, tested the idea against match data, and took it out because the results moved too much with the split to support a useful prediction.
 
@@ -36,13 +40,15 @@ The normalized games are written to `cache/games.jsonl`; the site data is writte
 
 ## Method
 
-A slip is a greedy, non-overlapping 90-second window after 12:00 in which a team that was at least 2,000 gold ahead lost at least 1,500 gold of its lead. Each slip is classified from recorded kills and objectives. The league summaries count each team-game once per slip kind; the Lessons time bands use the slip start and count once per kind and band.
+A Baron moment is sampled every 30 seconds while Baron is up: from 25:00 in 2025 games and 20:00 in 2026 games, then again six minutes after each Baron kill. It is included when one team leads by at least 2,000 gold and at least 90 seconds remain. Alive counts come from tracked player state at that second; moments without exactly five tracked players on either side are skipped. The outcome is the first Baron take in the next 90 seconds: opponent, leader, or nobody.
 
-For caught-before-objective versus caught-elsewhere slips, the adjusted comparison is a plain-Python logistic regression of game loss on kind, minute, and gold lead before the slip. Inputs are standardized, and uncertainty is estimated by resampling whole games 1,000 times with a fixed seed; the page reports the odds ratio, bootstrap standard error, and 95% bootstrap range.
+A slip is a 90-second window sampled every 30 seconds after 12:00 in which a team that was at least 2,000 gold ahead lost at least 1,500 gold of its lead. The Lessons grid groups its chance by game time and lead size, then shows the share of slipping games lost. Fights can be worth more gold late in the game; that is part of the observed pattern. Slip-kind labels describe what happened during the window, so they cannot be used as a warning.
+
+The Baron comparison is the Mantel–Haenszel common odds ratio for opponent Baron takes at 4v5 versus 5v5, stratified by before 25:00 / 25:00–30:00 / 30:00+ and lead of 2,000–3,999 / 4,000–6,999 / 7,000+. Its 95% range resamples whole games 500 times with a fixed seed. The same summaries are also shown by season.
 
 ## Limits
 
-These are observed associations, not evidence that a catch or slip caused a loss. The adjustment controls only for slip minute and the pre-slip lead; it cannot remove other differences between situations or teams. Match feeds may be incomplete, and results depend on the included matches and the slip definitions. The app is for league-wide film review, not a forecast of what a team will do next.
+These are observed associations, not evidence that head count caused a Baron take or that a slip caused a loss. Adjustment controls only for game time and lead size; it cannot remove other differences between situations or teams. Match feeds may be incomplete, and results depend on the included matches and definitions. The app is for league-wide film review, not a forecast of what a team will do next.
 
 ## Data and authorship
 

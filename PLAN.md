@@ -6,6 +6,7 @@ For League of Legends coaches. It finds the moments when a team was ahead and le
 - **Lead**: how much more gold a team has earned than its opponent.
 - **Slip**: after minute 12, a team ahead by 2,000 gold or more loses at least 1,500 of that lead within 90 seconds.
 - **Lead time**: minutes a team spent 2,000 or more ahead after minute 12. Rates are slips per 10 minutes of lead time.
+- **Baron moment**: every 30 seconds while Baron is up, from 25:00 in 2025 or 20:00 in 2026 and six minutes after each kill, with a 2,000-gold lead and at least 90 seconds left.
 
 ## Rules for every page
 - Plain words. A coach should get the point in ten seconds.
@@ -31,6 +32,10 @@ Event: `{"id", "type", "actor": {"type","id","state"}, "action", "target": {"typ
 - Real files are `lol/events_<seriesId>_grid.jsonl.zst`, with `lol/series.csv` (series_id,event,stage,scheduled_start,teams,file).
 
 ## What the real matches taught us
-- Across 36 teams, slip rate did not carry over (correlation 0.03). The share of led games lost did (0.42, p = 0.007), but not after removing team strength (0.16, p = 0.17). No slip kind carried over.
-- Across 1,260 slips: lost fight, 50% of games lost; caught before an objective, 45%; gave up an objective, 38%; caught elsewhere, 28%; map only, 12%.
+- At 5v5, the opponent takes Baron within 90 seconds about 6% of the time; at 4v5, about 16%. The minute-and-lead-adjusted Mantel–Haenszel odds ratio is about 2.8 (95% whole-game bootstrap range 2.1–3.5), with the same direction in both seasons.
+- At 5v4, the leader takes Baron about 49% of the time, versus 24% at 5v5. After 30:00, opponent Baron takes are about 11% at 5v5 and 33% at 4v5.
+- Slip kinds did not carry over to later matches. Their names describe what happened within 90 seconds, not a warning about what will happen next.
 - Use these as league-wide coaching lessons and film review, not a team forecast.
+
+## Ideas we dropped
+- The first lesson treated catches before an objective as a warning. A strict review found the category depended on the opponent taking an objective afterward, information unavailable at the catch. Rechecking with catch-time information removed the effect, so the lesson was replaced with the forward-looking Baron comparison.
