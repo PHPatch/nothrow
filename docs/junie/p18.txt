@@ -1,0 +1,6 @@
+Four small corrections, tests first where text comes from code.
+1. Slips page, note under the strip: "Baron takes while one of your players was dead." is not what we measured. Write: "They took Baron within 90 seconds of you being four against five, while you were ahead."
+2. Lessons panels: "(210 Barons)" does not say whose. Write it next to what it counts, on its own line: "They took 210 Barons this way." in the first two panels and "You took 422 Barons this way." in the third, from the computed numbers.
+3. Phones: the line "0.57 slips per 10 minutes at risk..." is larger than the text around it. Use the small text size.
+4. README.md, how Junie built it, item 3: Junie never had the real matches. Write: "Fixed the faults that review on the real matches found. The real matches were never given to Junie; review and real-data checks were done outside it."
+Add step 18 to docs/junie/README.md. Run all tests, rebuild the sample, don't commit.

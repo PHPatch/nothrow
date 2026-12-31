@@ -22,7 +22,7 @@ How often teams let leads slip, and the kinds of slip, did not carry over betwee
 
 1. Read the match feeds and made an invented sample.
 2. Added slip detection, replay pages, team film tools, and the Baron head-count comparison.
-3. Checked the real-match totals, corrected review findings, and kept the sample and tests invented.
+3. Fixed the faults that review on the real matches found. The real matches were never given to Junie; review and real-data checks were done outside it.
 4. Recorded the prompts, findings, and corrections in [the Junie project history](docs/junie/README.md).
 
 ## Run the invented sample

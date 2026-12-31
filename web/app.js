@@ -255,7 +255,7 @@ function renderSlipKindStrip() {
       kind: "baron-down",
       name: "Baron, one down",
       count: state.team.baron_headcounts?.["4v5"]?.opponent_barons || 0,
-      context: "Baron takes while one of your players was dead.",
+      context: "They took Baron within 90 seconds of you being four against five, while you were ahead.",
     },
   ];
   for (const kind of LESSON_KINDS) {
@@ -351,9 +351,9 @@ const LESSON_KINDS = ["fight", "caught-objective", "objective", "caught", "map"]
 function renderBaronPicture(headcounts) {
   elements.lessonBaronPicture.replaceChildren();
   const panels = [
-    { key: "5v5", title: "All ten alive", rate: "opponent_rate", count: "opponent_takes", barons: "opponent_barons", otherRate: "leader_rate", otherLabel: "You take it", meaning: "They take Baron" },
-    { key: "4v5", title: "One of yours is dead", rate: "opponent_rate", count: "opponent_takes", barons: "opponent_barons", otherRate: "leader_rate", otherLabel: "You take it", meaning: "They take Baron" },
-    { key: "5v4", title: "One of theirs is dead", rate: "leader_rate", count: "leader_takes", barons: "leader_barons", otherRate: "opponent_rate", otherLabel: "They take it", meaning: "You take Baron" },
+    { key: "5v5", title: "All ten alive", rate: "opponent_rate", count: "opponent_takes", barons: "opponent_barons", baronTaker: "They", otherRate: "leader_rate", otherLabel: "You take it", meaning: "They take Baron" },
+    { key: "4v5", title: "One of yours is dead", rate: "opponent_rate", count: "opponent_takes", barons: "opponent_barons", baronTaker: "They", otherRate: "leader_rate", otherLabel: "You take it", meaning: "They take Baron" },
+    { key: "5v4", title: "One of theirs is dead", rate: "leader_rate", count: "leader_takes", barons: "leader_barons", baronTaker: "You", otherRate: "opponent_rate", otherLabel: "They take it", meaning: "You take Baron" },
   ];
   for (const panel of panels) {
     const { key } = panel;
@@ -377,7 +377,8 @@ function renderBaronPicture(headcounts) {
       node("h2", "baron-headcount-title", panel.title),
       node("strong", `baron-headcount-number ${panel.meaning === "You take Baron" ? "you-take" : "they-take"}`, rateText(item[panel.rate])),
       node("span", "baron-headcount-meaning", panel.meaning),
-      node("p", "baron-headcount-detail", `${panel.otherLabel} ${rateText(item[panel.otherRate])}. ${number(item.moments, 0)} moments in ${number(item.games, 0)} games (${number(item[panel.barons], 0)} Barons).`),
+      node("p", "baron-headcount-detail", `${panel.otherLabel} ${rateText(item[panel.otherRate])}. ${number(item.moments, 0)} moments in ${number(item.games, 0)} games.`),
+      node("p", "baron-headcount-barons", `${panel.baronTaker} took ${number(item[panel.barons], 0)} Barons this way.`),
     );
     if (Number(item.moments) < 30) {
       card.append(node("small", "small-sample", "Small sample."));

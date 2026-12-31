@@ -308,6 +308,18 @@ def test_slips_page_and_proof_copy_keep_scope_and_counts_clear():
     assert "proof-sample-note" in html and "All p values shown here are one-sided." in html
 
 
+def test_baron_copy_names_the_counted_team_and_uses_small_phone_rate_text():
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+
+    assert 'context: "They took Baron within 90 seconds of you being four against five, while you were ahead."' in app
+    assert '`${panel.baronTaker} took ${number(item[panel.barons], 0)} Barons this way.`' in app
+    assert 'barons: "opponent_barons", baronTaker: "They"' in app
+    assert 'barons: "leader_barons", baronTaker: "You"' in app
+    mobile = css.split("@media (max-width: 560px)", 1)[1]
+    assert ".rate-sentence { font-size: 13px; }" in mobile
+
+
 def test_slip_text_describes_negative_lead_without_a_negative_number():
     assert _slip_text({
         "lead_before": 2332,
