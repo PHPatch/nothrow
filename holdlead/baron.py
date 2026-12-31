@@ -193,19 +193,19 @@ def _stratum(moment):
     return time_label, lead_label
 
 
-def _mh_ratio(game_counts):
+def _mh_risk_ratio(game_counts):
     numerator = 0.0
     denominator = 0.0
     for counts in game_counts.values():
-        exposed_takes = counts["4v5_opponent"]
-        exposed_other = counts["4v5_other"]
-        control_takes = counts["5v5_opponent"]
-        control_other = counts["5v5_other"]
-        total = exposed_takes + exposed_other + control_takes + control_other
+        a = counts["4v5_opponent"]
+        n1 = a + counts["4v5_other"]
+        b = counts["5v5_opponent"]
+        n0 = b + counts["5v5_other"]
+        total = n1 + n0
         if not total:
             continue
-        numerator += exposed_takes * control_other / total
-        denominator += exposed_other * control_takes / total
+        numerator += a * n0 / total
+        denominator += b * n1 / total
     if not denominator:
         return None
     return numerator / denominator
@@ -236,7 +236,7 @@ def _adjusted_ratio(moments, bootstrap_resamples, seed):
         for stratum, values in game_counts.items():
             for key, value in values.items():
                 counts[stratum][key] += value
-    ratio = _mh_ratio(counts)
+    ratio = _mh_risk_ratio(counts)
     estimates = []
     game_items = list(per_game.values())
     randomizer = random.Random(seed)
@@ -248,7 +248,7 @@ def _adjusted_ratio(moments, bootstrap_resamples, seed):
                 for stratum, values in sampled.items():
                     for key, value in values.items():
                         resampled[stratum][key] += value
-            estimate = _mh_ratio(resampled)
+            estimate = _mh_risk_ratio(resampled)
             if estimate is not None:
                 estimates.append(estimate)
     estimates.sort()
@@ -275,7 +275,7 @@ def _percentile(values, fraction):
 
 
 def analyze_baron(games, bootstrap_resamples=500, seed=20260403):
-    """Summarize Baron moments and a game-clustered Mantel–Haenszel ratio."""
+    """Summarize Baron moments and a game-clustered Mantel–Haenszel risk ratio."""
     moments = baron_moments(games)
     by_time = {}
     for index, (start, end, label) in enumerate(TIME_BANDS):

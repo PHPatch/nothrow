@@ -1,0 +1,16 @@
+Checked on the real matches: your head counts match a separate count exactly (329 of 6,007; 63 of 404; 498 of 1,018). Fix the following.
+
+1. Wrong measure. `_adjusted_ratio` computes the Mantel-Haenszel ODDS ratio (3.25), but the page says it like "times as often". Use the Mantel-Haenszel RISK ratio: sum(a * n0 / N) / sum(b * n1 / N), where a is opponent takes at 4v5, n1 the 4v5 moments, b opponent takes at 5v5, n0 the 5v5 moments, N both, per stratum. On the real matches that gives 2.78. Test with a small table worked out by hand where the two differ. Page sentence: "Partly, but not only. At the same time in the game and with the same size of lead, the opponent takes Baron 2.8 times as often when one of yours is dead (likely range 2.1 to 3.5)."
+2. Lessons page, make the first screen carry the message in five seconds:
+   - Remove the word "Lessons" as a giant title; the headline "Ahead with Baron up? Count heads first." is the title.
+   - Under it three equal panels across the full width, no more than 300 px tall, one per head count. In each: two short rows of five player marks (yours as filled circles, theirs as filled diamonds, a dead player as a hollow mark with a cross), a plain label ("All ten alive", "One of yours is dead", "One of theirs is dead"), one very large number, and what it means: "5% They take Baron" / "16% They take Baron" / "49% You take Baron". Below in small text the other number and the counts: "You take it 24%. 6,007 moments in 1,266 games."
+   - One line under the panels: "Baron up, you 2,000+ gold ahead, next 90 seconds. LCK, LEC, LTA and LCS, 2025 and 2026." built from the data.
+   - Then the button for the picked team's film with its own numbers: "Cloud9 Kia with one dead: they took Baron 8 of 27 times. Watch 3". Say "small sample" under 30 moments.
+   - "Is it just late games?" as a three-row table with counts, then the sentence above.
+3. "When leads slip": show only the percentage large in each cell, counts small under it. Drop "with result". Say in the sentence what the second number is: "Small print: share of those games the team went on to lose."
+4. Move "Kinds of slip" off this page to the top of the Slips page as a compact strip that also works as the filter: name, number of this team's slips, league share of games lost.
+5. No sideways scrolling: Lessons is 372 px wide in a 360 px window. Text must never run outside its box (the "24% - 1,461/6,007" label did at 1440 px).
+6. Film session: rewrite the table in words: columns "", "Cloud9 Kia", "All teams"; rows "All ten alive: they took Baron", "One of ours dead: they took Baron", "One of theirs dead: we took Baron"; each cell "8 of 27 (30%)". Only underline the links, not the sentences. Only list film that has a replay, and give the rest as one line of dates. It must still print on one page.
+7. Page titles sit 14 px under the header on wide screens. Give them 40 px, and keep the replay controls visible at 1440 x 900 on the Slips page.
+8. The tests take 29 seconds. Bring them under 12 by using fewer resamples in tests through a parameter, without weakening what they check.
+Run all tests, rebuild the sample, don't commit.

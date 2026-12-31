@@ -3,7 +3,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from holdlead.build import TEAM_FILE_LIMIT, _lead_slip_cells, _period_summary, _slip_text, build_data
+from holdlead.build import TEAM_FILE_LIMIT, _lead_slip_cells, _league_codes, _period_summary, _slip_text, build_data
 from holdlead.feed import read_series
 from holdlead.sample import write_sample
 from holdlead.slips import lead_at
@@ -11,6 +11,7 @@ from holdlead.slips import team_table
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PROOF_RESAMPLES = 64
 
 
 def _sample_games(directory):
@@ -23,13 +24,14 @@ def test_build_sample_index_and_replay_files(tmp_path):
     games = _sample_games(tmp_path)
     output = tmp_path / "web" / "sample"
 
-    index = build_data(games, output, minimum_games_led=5, invented=True)
+    index = build_data(games, output, minimum_games_led=5, invented=True, resamples=PROOF_RESAMPLES)
 
     assert index["invented"] is True
     assert index["league"]["team"] == "league"
-    assert index["proof"]["shuffles"] == 10_000
-    assert index["proof"]["random_splits"] == 1_000
-    assert index["proof"]["slip_rate_power"]["simulations"] == 2_000
+    assert index["proof"]["shuffles"] == PROOF_RESAMPLES
+    assert index["proof"]["random_splits"] == PROOF_RESAMPLES
+    assert index["proof"]["slip_rate_power"]["simulations"] == PROOF_RESAMPLES
+    assert index["lessons"]["baron"]["adjusted"]["resamples"] == PROOF_RESAMPLES
     assert "caught_adjustment" not in index["proof"]
     assert len(index["proof"]["kinds"]) == 5
     assert list(index["lessons"]["baron"]["by_time"]) == ["before 25", "25 to 30", "30 on"]
@@ -116,7 +118,7 @@ def test_lead_slip_cells_count_30_second_moments_and_unique_lost_games():
 def test_sample_has_eight_teams_sixty_series_and_stays_under_one_megabyte(tmp_path):
     started = time.monotonic()
     games = _sample_games(tmp_path)
-    index = build_data(games, tmp_path / "web" / "sample", minimum_games_led=5, invented=True)
+    index = build_data(games, tmp_path / "web" / "sample", minimum_games_led=5, invented=True, resamples=PROOF_RESAMPLES)
     elapsed = time.monotonic() - started
 
     assert elapsed < 10
@@ -125,6 +127,18 @@ def test_sample_has_eight_teams_sixty_series_and_stays_under_one_megabyte(tmp_pa
     assert index["proof"]["eligible_teams"] == 8
     assert len(list((tmp_path / "feeds").glob("events_*.jsonl"))) == 60
     assert sum(path.stat().st_size for path in (tmp_path / "web" / "sample").iterdir()) < 1_000_000
+
+
+def test_league_codes_come_from_event_labels_in_fixed_order():
+    games = [
+        {"event": "LCS Spring"},
+        {"event": "LTA Split"},
+        {"event": "LEC Winter"},
+        {"event": "LCK Summer"},
+        {"event": "NotALCS event"},
+    ]
+
+    assert _league_codes(games) == ["LCK", "LEC", "LTA", "LCS"]
 
 
 def test_build_empty_slip_team_and_zero_replays(tmp_path):
@@ -145,7 +159,7 @@ def test_build_empty_slip_team_and_zero_replays(tmp_path):
             "pos": [],
         })
 
-    index = build_data(games, tmp_path / "data", minimum_games_led=2, replays=0)
+    index = build_data(games, tmp_path / "data", minimum_games_led=2, replays=0, resamples=PROOF_RESAMPLES)
     team = next(row for row in index["teams"] if row["team"] == blue)
     data = json.loads((tmp_path / "data" / team["file"]).read_text(encoding="utf-8"))
 
@@ -165,7 +179,7 @@ def test_build_period_slip_counts_put_exactly_twenty_minutes_in_next_period(tmp_
         "pos": [],
     }
 
-    index = build_data([game], tmp_path / "data", minimum_games_led=0, replays=0)
+    index = build_data([game], tmp_path / "data", minimum_games_led=0, replays=0, resamples=PROOF_RESAMPLES)
     blue = next(team for team in index["teams"] if team["team"] == "blue")
 
     assert blue["periods"] == [
@@ -220,7 +234,7 @@ def test_slip_text_spells_out_player_and_tower_counts_through_nine():
 def test_team_slip_data_preserves_series_event_and_stage(tmp_path):
     games = _sample_games(tmp_path)
     output = tmp_path / "data"
-    index = build_data(games, output, minimum_games_led=0, replays=0, invented=True)
+    index = build_data(games, output, minimum_games_led=0, replays=0, invented=True, resamples=PROOF_RESAMPLES)
     slips = [
         slip
         for team in index["teams"]
@@ -241,7 +255,7 @@ def test_wide_replay_uses_normal_flow_and_keeps_controls_reachable():
     assert ".replay-stage { overflow: hidden" not in css
     assert ".slip-list { max-height:" not in css
     assert "overflow-y: auto" not in css
-    assert "height: min(460px, calc(100vh - 460px))" in css
+    assert "height: min(280px, calc(100vh - 620px))" in css
     map_end = html.index("</svg>", html.index('id="game-map"'))
     controls = html.index('id="replay-controls"')
     gold_line = html.index('id="lead-chart-wrap"')
@@ -260,10 +274,16 @@ def test_film_session_replay_links_print_button_and_shared_favicon_are_present()
 
     assert 'id="practice-print"' in html
     assert 'id="practice-baron-counts"' in html
+    assert 'id="practice-team-column"' in html
     assert 'id="practice-baron-film"' in html
     assert '$("#practice-print")' in app and "window.print()" in app
     assert 'kind: "baron-down"' in app
     assert "link.href = addressFor(\"slips\"" in app
+    assert '"All ten alive: they took Baron"' in app
+    assert '"One of ours dead: they took Baron"' in app
+    assert '"One of theirs dead: we took Baron"' in app
+    assert '"No Baron replay is available."' in app
+    assert '"practice-film-dates"' in app
     assert "Our suggestion, the same for every team." in app
     assert 'Can we tell which teams will let leads slip? Not from this data.' in app
     assert "ways of splitting each team's matches" in app
@@ -327,8 +347,15 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     assert "grid-template-columns: repeat(2, minmax(0, 1fr));" in css
     tablet = css.split("@media (max-width: 900px) {", 1)[1].split("\n}", 1)[0]
     mobile = css.split("@media (max-width: 560px) {", 1)[1].split("\n}", 1)[0]
-    assert ".baron-headcount-row { grid-template-columns: minmax(150px, 0.8fr)" in tablet
-    assert ".lesson-card { grid-template-columns: minmax(0, 1fr);" in mobile
+    assert ".lesson-baron-picture { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));" in css
+    assert "min-width: 880px" not in css and "overflow-x: auto" not in css
+    assert ".baron-headcount-panel { display: flex; min-height: 220px; max-height: 300px;" in css
+    assert ".baron-headcount-number {" in css and "font-size: clamp(34px, 4vw, 52px);" in css
+    assert "font-size: 40px;" in css
+    assert "overflow-wrap: anywhere" in css
+    assert ".slip-kind-strip { display: grid;" in css
+    assert 'id="slip-kind-strip"' in html
+    assert 'id="lesson-time-table"' in html
     assert ".site-header { min-height: 64px; flex-wrap: wrap;" in mobile
     assert ".site-header nav { flex: 1 0 100%; justify-content: space-between;" in mobile
     assert 'id="lessons-nav" href="#lessons" aria-current="page">Lessons' in html
@@ -336,4 +363,6 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     assert 'id="lesson-slip-table"' in html
     assert 'id="lesson-baron-picture"' in html
     assert "Match data provided by GRID, © GRID eSports GmbH and Riot Games, Inc.; not endorsed by Riot Games, Cloud9, JetBrains or GRID." in html
-    assert "See ${state.team.name}'s" in (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    assert "Watch ${number(replayCount, 0)}" in app
+    assert "Small sample." in app

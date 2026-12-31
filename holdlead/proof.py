@@ -280,7 +280,7 @@ def simulate_slip_rate_carryover(
     }
 
 
-def _slip_rate_power(teams):
+def _slip_rate_power(teams, simulations=POWER_SIMULATIONS):
     exposures = []
     total_rates = []
     average_slips = []
@@ -300,7 +300,7 @@ def _slip_rate_power(teams):
         return {
             "available": False,
             "teams": len(total_rates),
-            "simulations": POWER_SIMULATIONS,
+            "simulations": simulations,
             "coefficient_variation": None,
             "typical_slips_per_half": None,
             "average_correlation": None,
@@ -320,6 +320,7 @@ def _slip_rate_power(teams):
         mean_rate,
         coefficient_variation,
         seed=SEED + 20,
+        simulations=simulations,
     )
     typical_slips = _percentile(average_slips, 0.5)
     return {
@@ -338,19 +339,19 @@ def _slip_rate_power(teams):
     }
 
 
-def _permutation_p(left, right, seed):
+def _permutation_p(left, right, seed, resamples=SHUFFLES):
     observed = _correlation(left, right)
     if observed is None:
         return None
     randomizer = random.Random(seed)
     shuffled = list(right)
     at_least_as_high = 0
-    for _ in range(SHUFFLES):
+    for _ in range(resamples):
         randomizer.shuffle(shuffled)
         correlation = _correlation(left, shuffled)
         if correlation is not None and correlation >= observed - 1e-12:
             at_least_as_high += 1
-    return (at_least_as_high + 1) / (SHUFFLES + 1)
+    return (at_least_as_high + 1) / (resamples + 1)
 
 
 def _least_squares_residuals(predictor, outcome):
@@ -368,9 +369,9 @@ def _least_squares_residuals(predictor, outcome):
     return [0.0 if abs(value) <= tolerance else value for value in residuals]
 
 
-def _question(left, right, seed, threshold, points=None):
+def _question(left, right, seed, threshold, points=None, resamples=SHUFFLES):
     correlation = _correlation(left, right)
-    p_value = _permutation_p(left, right, seed)
+    p_value = _permutation_p(left, right, seed, resamples)
     result = {
         "correlation": correlation,
         "p": p_value,
@@ -491,10 +492,10 @@ def _split_correlations(teams):
     }
 
 
-def _split_sensitivity(team_series, seed):
+def _split_sensitivity(team_series, seed, resamples=RANDOM_SPLITS):
     randomizer = random.Random(seed + 10)
     values = {"rate": [], "led_loss": [], "fairness": []}
-    for _ in range(RANDOM_SPLITS):
+    for _ in range(resamples):
         teams = _teams_for_split(team_series, randomizer)
         correlations = _split_correlations(teams)
         for key in values:
@@ -513,15 +514,20 @@ def _split_sensitivity(team_series, seed):
             "correlations": correlations,
         }
     return {
-        "count": RANDOM_SPLITS,
+        "count": resamples,
         "seed": seed + 10,
         "range_definition": "2.5th–97.5th percentiles of split results; split sensitivity, not a confidence interval",
         **results,
     }
 
 
-def analyze_proof(games, seed=SEED):
+def analyze_proof(games, seed=SEED, resamples=None):
     """Build date-split summaries, random-split sensitivity, and power checks."""
+    if resamples is not None and (not isinstance(resamples, int) or resamples < 1):
+        raise ValueError("resamples must be a positive integer")
+    shuffle_resamples = SHUFFLES if resamples is None else resamples
+    split_resamples = RANDOM_SPLITS if resamples is None else resamples
+    power_resamples = POWER_SIMULATIONS if resamples is None else resamples
     team_series = _prepare_team_series(games)
     teams = _teams_for_split(team_series)
 
@@ -548,20 +554,21 @@ def analyze_proof(games, seed=SEED):
                     [team["later"]["kind_shares"][kind] for team in teams],
                     seed + 3 + index,
                     0.01,
+                    resamples=shuffle_resamples,
                 ),
             }
         )
 
     return {
         "seed": seed,
-        "shuffles": SHUFFLES,
-        "random_splits": RANDOM_SPLITS,
+        "shuffles": shuffle_resamples,
+        "random_splits": split_resamples,
         "minimum_led_games": MINIMUM_LED_GAMES,
         "minimum_half_led_games": MINIMUM_HALF_LED_GAMES,
         "eligible_teams": len(teams),
         "teams": teams,
-        "split_sensitivity": _split_sensitivity(team_series, seed),
-        "slip_rate_power": _slip_rate_power(teams),
+        "split_sensitivity": _split_sensitivity(team_series, seed, split_resamples),
+        "slip_rate_power": _slip_rate_power(teams, power_resamples),
         "rate": rate,
         "led_loss": lost,
         "fairness": fairness,

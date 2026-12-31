@@ -59,7 +59,7 @@ def _league(team_rates, seed=91, series_count=40, games_per_series=2):
 def test_random_split_average_is_high_when_teams_truly_differ():
     games = _league([0.05 + team * 0.045 for team in range(20)])
 
-    result = analyze_proof(games, seed=42)
+    result = analyze_proof(games, seed=42, resamples=64)
 
     assert result["split_sensitivity"]["rate"]["average"] > 0.6
 
@@ -67,7 +67,7 @@ def test_random_split_average_is_high_when_teams_truly_differ():
 def test_random_split_average_is_near_zero_when_teams_do_not_differ():
     games = _league([0.4] * 24)
 
-    result = analyze_proof(games, seed=311)
+    result = analyze_proof(games, seed=311, resamples=64)
 
     assert abs(result["split_sensitivity"]["rate"]["average"]) < 0.15
 
@@ -84,7 +84,7 @@ def test_strength_adjustment_removes_a_team_win_rate_relationship():
         if game_number % 4 == 0:
             game["gold"] = [[720, 10000, 10000], [900, 10000, 10000]]
 
-    result = analyze_proof(games, seed=73)
+    result = analyze_proof(games, seed=73, resamples=64)
 
     assert result["split_sensitivity"]["led_loss"]["average"] > 0.2
     assert abs(result["split_sensitivity"]["fairness"]["average"]) < 0.2
@@ -98,7 +98,7 @@ def test_led_loss_share_carries_over_but_is_explained_by_win_share():
         game_number = game["number"] % 10
         game["winner"] = "foil" if game_number < team_number else team_id
 
-    result = analyze_proof(games)
+    result = analyze_proof(games, resamples=64)
 
     assert result["split_sensitivity"]["led_loss"]["average"] > 0.6
     assert result["split_sensitivity"]["fairness"]["valid_splits"] == 0
@@ -106,9 +106,9 @@ def test_led_loss_share_carries_over_but_is_explained_by_win_share():
 
 def test_changing_later_games_never_changes_earlier_half():
     games = _games([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-    before = analyze_proof(games)
+    before = analyze_proof(games, resamples=64)
     changed = [dict(game, gold=[[720, 14000, 10000], [900, 10500, 10000]]) if game["number"] >= 10 else game for game in games]
-    after = analyze_proof(changed)
+    after = analyze_proof(changed, resamples=64)
 
     assert [team["earlier"] for team in before["teams"]] == [team["earlier"] for team in after["teams"]]
 
@@ -137,7 +137,7 @@ def test_random_splits_keep_whole_series_and_balance_the_series_count():
 def test_teams_need_fifteen_led_games_and_five_in_each_half():
     games = [_game("short", number, 0) for number in range(14)]
 
-    result = analyze_proof(games)
+    result = analyze_proof(games, resamples=64)
 
     assert result["eligible_teams"] == 0
     assert result["rate"]["correlation"] is None
@@ -148,8 +148,8 @@ def test_teams_need_fifteen_led_games_and_five_in_each_half():
 def test_split_seed_produces_the_same_results():
     games = _league([0.1, 0.3, 0.5, 0.7, 0.9], series_count=20)
 
-    first = analyze_proof(games, seed=42)["split_sensitivity"]
-    second = analyze_proof(games, seed=42)["split_sensitivity"]
+    first = analyze_proof(games, seed=42, resamples=64)["split_sensitivity"]
+    second = analyze_proof(games, seed=42, resamples=64)["split_sensitivity"]
 
     assert first == second
 
@@ -170,4 +170,4 @@ def test_poisson_simulation_matches_known_carryover_correlation():
 
 
 def test_removed_caught_adjustment_is_not_reported():
-    assert "caught_adjustment" not in analyze_proof([])
+    assert "caught_adjustment" not in analyze_proof([], resamples=64)

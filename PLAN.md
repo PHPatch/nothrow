@@ -32,7 +32,7 @@ Event: `{"id", "type", "actor": {"type","id","state"}, "action", "target": {"typ
 - Real files are `lol/events_<seriesId>_grid.jsonl.zst`, with `lol/series.csv` (series_id,event,stage,scheduled_start,teams,file).
 
 ## What the real matches taught us
-- At 5v5, the opponent takes Baron within 90 seconds about 6% of the time; at 4v5, about 16%. The minute-and-lead-adjusted Mantel–Haenszel odds ratio is about 2.8 (95% whole-game bootstrap range 2.1–3.5), with the same direction in both seasons.
+- At 5v5, the opponent takes Baron within 90 seconds about 5% of the time; at 4v5, about 16%. The minute-and-lead-adjusted Mantel–Haenszel risk ratio is about 2.8 (95% whole-game bootstrap range 2.1–3.5), with the same direction in both seasons.
 - At 5v4, the leader takes Baron about 49% of the time, versus 24% at 5v5. After 30:00, opponent Baron takes are about 11% at 5v5 and 33% at 4v5.
 - Slip kinds did not carry over to later matches. Their names describe what happened within 90 seconds, not a warning about what will happen next.
 - Use these as league-wide coaching lessons and film review, not a team forecast.

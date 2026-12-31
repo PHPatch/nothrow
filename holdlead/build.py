@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
@@ -16,6 +17,7 @@ TEAM_FILE_LIMIT = 400_000
 SAMPLE_MINIMUM_GAMES = 5
 LEAD_PERIODS = ((720, 1200, "12-20"), (1200, 1500, "20-25"), (1500, 1800, "25-30"), (1800, None, "30+"))
 SLIP_LEAD_BANDS = ((2000, 3000, "2,000-2,999"), (3000, 5000, "3,000-4,999"), (5000, 8000, "5,000-7,999"), (8000, None, "8,000+"))
+LEAGUE_CODES = ("LCK", "LEC", "LTA", "LCS")
 
 
 def _read_games(path):
@@ -96,6 +98,11 @@ def _game_season(game):
         return int(str(value)[:4])
     except (TypeError, ValueError):
         return None
+
+
+def _league_codes(games):
+    labels = " ".join(str(game.get("event") or "") for game in games).upper()
+    return [code for code in LEAGUE_CODES if re.search(rf"(?<![A-Z0-9]){code}(?![A-Z0-9])", labels)]
 
 
 def _compact_frames(frames, game):
@@ -339,8 +346,10 @@ def _encode(data):
     return (json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n").encode("utf-8")
 
 
-def build_data(games, output_directory, minimum_games_led=10, replays=None, invented=False):
+def build_data(games, output_directory, minimum_games_led=10, replays=None, invented=False, resamples=None):
     """Write the static index and team data for the web app."""
+    if resamples is not None and (not isinstance(resamples, int) or resamples < 1):
+        raise ValueError("resamples must be a positive integer")
     if replays is None:
         replays = 10
     if replays < 0:
@@ -349,7 +358,7 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
     output = Path(output_directory)
     output.mkdir(parents=True, exist_ok=True)
     rows = team_table(games)
-    baron_analysis = analyze_baron(games)
+    baron_analysis = analyze_baron(games, bootstrap_resamples=500 if resamples is None else resamples)
     baron_moments = baron_analysis["moments"]
     league = next(row for row in rows if row["team"] == "league")
     eligible = [row for row in rows if row["team"] != "league" and row["games_led"] >= minimum_games_led]
@@ -449,10 +458,11 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
             "file": team_path.name,
         })
 
-    proof = analyze_proof(games)
+    proof = analyze_proof(games, resamples=resamples)
     baron_public = {key: value for key, value in baron_analysis.items() if key != "moments"}
     index = {
         "seasons": sorted({season for game in games if (season := _game_season(game)) is not None}),
+        "leagues": _league_codes(games),
         "league": {**league, "periods": _period_summary(games)},
         "teams": [{**team, "periods": _period_summary(games, team["team"])} for team in teams],
         "proof": proof,

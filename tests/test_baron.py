@@ -1,4 +1,4 @@
-from holdlead.baron import analyze_baron, baron_moments
+from holdlead.baron import _mh_risk_ratio, analyze_baron, baron_moments
 
 
 BLUE = "blue"
@@ -98,6 +98,25 @@ def test_kill_event_changes_alive_count_until_a_later_live_position():
     ]
     moments = baron_moments([record])
     assert next(moment for moment in moments if moment["t"] == 1530)["alive_for"] == 5
+
+
+def test_mantel_haenszel_ratio_is_the_risk_ratio_not_the_odds_ratio():
+    counts = {
+        "one stratum": {
+            "4v5_opponent": 2,
+            "4v5_other": 8,
+            "5v5_opponent": 1,
+            "5v5_other": 19,
+        },
+    }
+
+    risk_ratio = (2 * 20 / 30) / (1 * 10 / 30)
+    odds_ratio = (2 * 19) / (8 * 1)
+
+    assert risk_ratio == 4
+    assert odds_ratio == 4.75
+    assert risk_ratio != odds_ratio
+    assert _mh_risk_ratio(counts) == risk_ratio
 
 
 def test_headcount_summaries_and_game_clustered_adjustment():

@@ -6,7 +6,7 @@ Hold the Lead is a browser-based film-review tool for League of Legends teams th
 
 Ahead with Baron up? Count heads first.
 
-With all ten alive, the opponent takes Baron within 90 seconds 6% of the time. With one of yours dead, 16%. Catch one of theirs first and you take it 49% of the time, not 24%. After 30:00, the opponent takes Baron 11% of the time at 5v5 and 33% at 4v5. The minute-and-lead-adjusted Mantel–Haenszel odds ratio is about 2.8 (95% game-resample range 2.1–3.5); the direction also holds by season. The Lessons page shows counts and the lead-slip grid.
+With all ten alive, the opponent takes Baron within 90 seconds 5% of the time. With one of yours dead, 16%. Catch one of theirs first and you take it 49% of the time, not 24%. After 30:00, the opponent takes Baron 11% of the time at 5v5 and 33% at 4v5. The minute-and-lead-adjusted Mantel–Haenszel risk ratio is about 2.8 (95% game-resample range 2.1–3.5); the direction also holds by season. The Lessons page shows counts and the lead-slip grid.
 
 ## Ideas we dropped
 
@@ -44,7 +44,7 @@ A Baron moment is sampled every 30 seconds while Baron is up: from 25:00 in 2025
 
 A slip is a 90-second window sampled every 30 seconds after 12:00 in which a team that was at least 2,000 gold ahead lost at least 1,500 gold of its lead. Slip rates divide by at-risk lead minutes only: minutes when a team is at least 2,000 gold ahead, from 12:00 until 90 seconds before the game ends. The Lessons grid groups slip chance by game time and lead size, then shows the share of slipping games lost. Fights can be worth more gold late in the game; that is part of the observed pattern. Slip-kind labels describe what happened during the window, so they cannot be used as a warning.
 
-The Baron comparison is the Mantel–Haenszel common odds ratio for opponent Baron takes at 4v5 versus 5v5, stratified by before 25:00 / 25:00–30:00 / 30:00+ and lead of 2,000–3,999 / 4,000–6,999 / 7,000+. Its 95% range resamples whole games 500 times with a fixed seed. The same summaries are also shown by season.
+The Baron comparison is the Mantel–Haenszel common risk ratio for opponent Baron takes at 4v5 versus 5v5, stratified by before 25:00 / 25:00–30:00 / 30:00+ and lead of 2,000–3,999 / 4,000–6,999 / 7,000+. Its 95% range resamples whole games 500 times with a fixed seed. The same summaries are also shown by season.
 
 ## Limits
 

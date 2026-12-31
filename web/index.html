@@ -23,27 +23,32 @@
 
     <main aria-busy="true">
       <p id="loading-status" class="loading-status" role="status">Loading match data…</p>
-      <div id="sample-notice" class="sample-notice" role="status" hidden>Invented sample data</div>
       <div id="load-error" class="load-error" role="alert" hidden></div>
 
       <div class="page-heading">
         <div>
-          <h1 id="page-title">Lessons</h1>
+          <h1 id="page-title" class="visually-hidden">Lessons</h1>
+          <h1 id="lessons-headline" class="lesson-main-headline" aria-live="polite" hidden></h1>
         </div>
         <label class="team-picker" for="team-picker">
           <span>Choose a team</span>
           <select id="team-picker" aria-label="Choose a team"></select>
         </label>
       </div>
+      <div id="sample-notice" class="sample-notice" role="status" hidden>Invented sample data</div>
 
-      <section id="lessons-page" class="page-view lessons-page" aria-labelledby="page-title">
-        <h2 id="lessons-headline" class="lesson-main-headline" aria-live="polite"></h2>
-        <p id="lesson-scope" class="proof-note"></p>
-        <div id="lesson-baron-copy" class="lesson-baron-copy"></div>
+      <section id="lessons-page" class="page-view lessons-page" aria-labelledby="lessons-headline">
         <div id="lesson-baron-picture" class="lesson-baron-picture" role="group" aria-label="Baron takes within 90 seconds by alive players"></div>
+        <p id="lesson-scope" class="lesson-scope"></p>
         <div id="lesson-film-action" class="lesson-film-action"></div>
         <section class="late-game-check" aria-labelledby="late-game-title">
           <h2 id="late-game-title">Is it just late games?</h2>
+          <table class="baron-time-table">
+            <thead>
+              <tr><th scope="col">Game time</th><th scope="col">All ten alive</th><th scope="col">One of yours dead</th></tr>
+            </thead>
+            <tbody id="lesson-time-table"></tbody>
+          </table>
           <p id="lesson-time-sentence" class="lesson-time-sentence"></p>
         </section>
         <section class="lead-slip-section" aria-labelledby="lead-slip-title">
@@ -64,14 +69,10 @@
             </table>
           </div>
         </section>
-        <section class="lesson-kind-section" aria-labelledby="lesson-kind-title">
-          <h2 id="lesson-kind-title">Kinds of slip</h2>
-          <div id="lesson-kinds" class="lesson-kinds"></div>
-          <p class="lessons-note">These names describe what happened in the 90 seconds, so they can't be used as a warning.</p>
-        </section>
       </section>
 
       <div id="slips-page" class="page-view" hidden>
+      <nav id="slip-kind-strip" class="slip-kind-strip" aria-label="Filter slips by kind"></nav>
       <section class="overview" aria-labelledby="overview-title">
         <h2 id="overview-title" class="visually-hidden">Team overview</h2>
 
@@ -180,14 +181,19 @@
           <p id="practice-summary" class="team-summary"></p>
           <section aria-labelledby="practice-baron-title">
             <h2 id="practice-baron-title">Baron lesson</h2>
-            <div id="practice-baron-counts" class="practice-baron-counts"></div>
+            <table class="practice-baron-table">
+              <thead>
+                <tr><th scope="col"></th><th id="practice-team-column" scope="col"></th><th scope="col">All teams</th></tr>
+              </thead>
+              <tbody id="practice-baron-counts"></tbody>
+            </table>
           </section>
           <section aria-labelledby="practice-baron-film-title">
             <h2 id="practice-baron-film-title">Baron film</h2>
             <div id="practice-baron-film" class="practice-film-list"></div>
           </section>
           <section aria-labelledby="practice-slips-title">
-            <h2 id="practice-slips-title">Three slips to review</h2>
+            <h2 id="practice-slips-title">Slip replays</h2>
             <div id="practice-slips" class="practice-film-list"></div>
           </section>
           <section id="practice-drill" class="drill-card" aria-labelledby="practice-content-title"></section>
