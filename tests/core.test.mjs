@@ -4,7 +4,7 @@ import {
   addressFor,
   aliveHeadcountCaption,
   assignPlayerInitials,
-  baronFilmAction,
+  episodeFilmAction,
   defaultTeam,
   describeMapPlayers,
   filterSlips,
@@ -17,6 +17,8 @@ import {
   ledGameBuckets,
   lessonKindsByLossShare,
   linePath,
+  printWithFallback,
+  replayMarkers,
   mapPoint,
   opponentSentence,
   parseAddress,
@@ -50,15 +52,15 @@ test("formats counts with grouping and low rates with two decimal places", () =>
   assert.equal(formatRate(0.62), "0.62");
 });
 
-test("picked-team Baron film wording uses its own counts and marks small samples", () => {
-  const teamCounts = { "4v5": { opponent_takes: 8, opponent_barons: 6, moments: 27 } };
-  const leagueCounts = { "4v5": { opponent_takes: 63, moments: 404 } };
+test("picked-team second-death replay wording uses its own episode counts and marks small samples", () => {
+  const teamCounts = { opponent_takes: 3, episodes: 10 };
+  const leagueCounts = { opponent_takes: 82, episodes: 209 };
 
-  assert.deepEqual(baronFilmAction("Cloud9 Kia", teamCounts, 3), {
-    text: "Cloud9 Kia, one dead: they took Baron in 8 of 27 moments (6 Barons). Watch 3",
+  assert.deepEqual(episodeFilmAction("Cloud9 Kia", teamCounts), {
+    text: "Cloud9 Kia: 3 of 10 second deaths cost Baron. Watch",
     smallSample: true,
   });
-  assert.notEqual(teamCounts["4v5"].opponent_takes, leagueCounts["4v5"].opponent_takes);
+  assert.notEqual(teamCounts.opponent_takes, leagueCounts.opponent_takes);
 });
 
 test("led-loss proof wording follows whether the middle 95% includes zero", () => {
@@ -135,6 +137,52 @@ test("Baron film lists replays before moments without one", () => {
 
   assert.deepEqual(replayFirstSlips(moments).map((item) => item.game_id), ["newer", "new", "middle", "old"]);
   assert.equal(moments[0].frames, undefined);
+});
+
+test("blocked print shows a fallback only when beforeprint does not arrive", async () => {
+  const listeners = new Map();
+  const fakeWindow = {
+    addEventListener(name, listener) { listeners.set(name, listener); },
+    removeEventListener(name) { listeners.delete(name); },
+    setTimeout,
+    clearTimeout,
+    print() {},
+  };
+  const notice = { hidden: true, textContent: "" };
+
+  printWithFallback(fakeWindow, notice, 5);
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  assert.equal(notice.hidden, false);
+  assert.match(notice.textContent, /Printing is blocked in this window/);
+
+  notice.hidden = true;
+  printWithFallback(fakeWindow, notice, 5);
+  listeners.get("beforeprint")();
+  await new Promise((resolve) => setTimeout(resolve, 15));
+  assert.equal(notice.hidden, true);
+});
+
+test("replay markers label episode deaths, trades, Baron, and slip losses", () => {
+  assert.deepEqual(replayMarkers({ group: "second", markers: {
+    first_death: 100, second_death_or_trade: 108, baron_take: 141,
+  } }), [
+    { at: 100, label: "1st death" },
+    { at: 108, label: "2nd death" },
+    { at: 141, label: "Baron" },
+  ]);
+  assert.deepEqual(replayMarkers({ group: "traded", markers: {
+    first_death: 100, second_death_or_trade: 108, baron_take: 141,
+  } }), [
+    { at: 100, label: "1st death" },
+    { at: 108, label: "trade" },
+    { at: 141, label: "Baron" },
+  ]);
+  assert.deepEqual(replayMarkers({ start: 200, kind: "fight", text: "Lost two players." }), [
+    { at: 200, label: "Slip · Lost two players" },
+  ]);
+  assert.deepEqual(replayMarkers({ start: 200, lost: 2500, kind: "objective" }), [
+    { at: 200, label: "Slip · lost 2,500 gold" },
+  ]);
 });
 
 test("alive headcount caption names both teams and updates from the current frame", () => {

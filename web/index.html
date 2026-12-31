@@ -38,37 +38,23 @@
       <div id="sample-notice" class="sample-notice" role="status" hidden>Invented sample data</div>
 
       <section id="lessons-page" class="page-view lessons-page" aria-labelledby="lessons-headline">
-        <div id="lesson-baron-picture" class="lesson-baron-picture" role="group" aria-label="Baron takes within 90 seconds by alive players"></div>
+        <p id="lesson-subtitle" class="lesson-subtitle">You are ahead, Baron is up and your first player dies. What happens in the next 20 seconds decides who gets Baron.</p>
+        <div id="lesson-episode-picture" class="lesson-episode-picture" role="group" aria-label="Baron outcomes by what happened in the 20 seconds after the first death"></div>
         <p id="lesson-scope" class="lesson-scope"></p>
         <div id="lesson-film-action" class="lesson-film-action"></div>
         <section class="late-game-check" aria-labelledby="late-game-title">
-          <h2 id="late-game-title">Is it just late games?</h2>
-          <table class="baron-time-table">
+          <h2 id="late-game-title">Is it just late games or small leads?</h2>
+          <table class="episode-comparison-table">
             <thead>
-              <tr><th scope="col">Game time</th><th scope="col">All ten alive</th><th scope="col">One of yours dead</th></tr>
+              <tr><th scope="col">Time and lead</th><th scope="col">A second one dies</th><th scope="col">No second death</th></tr>
             </thead>
-            <tbody id="lesson-time-table"></tbody>
+            <tbody id="lesson-episode-table"></tbody>
           </table>
           <p id="lesson-time-sentence" class="lesson-time-sentence"></p>
         </section>
-        <section class="lead-slip-section" aria-labelledby="lead-slip-title">
-          <h2 id="lead-slip-title">When leads slip</h2>
-          <p id="lesson-slip-sentence" class="lesson-slip-sentence"></p>
-          <div class="late-game-table-wrap">
-            <table class="lead-slip-table">
-              <thead>
-                <tr>
-                  <th scope="col">Game time</th>
-                  <th scope="col">2,000-2,999</th>
-                  <th scope="col">3,000-4,999</th>
-                  <th scope="col">5,000-7,999</th>
-                  <th scope="col">8,000+</th>
-                </tr>
-              </thead>
-              <tbody id="lesson-slip-table"></tbody>
-            </table>
-          </div>
-        </section>
+        <h2 id="headcount-title">Before anyone dies: count heads</h2>
+        <div id="lesson-baron-picture" class="lesson-baron-picture" role="group" aria-label="Baron takes within 90 seconds by alive players"></div>
+        <p id="lesson-headcount-scope" class="lesson-scope"></p>
       </section>
 
       <div id="slips-page" class="page-view" hidden>
@@ -86,7 +72,7 @@
         <section class="replay-section" aria-labelledby="replay-title">
           <div class="section-heading">
             <div>
-              <h2 id="replay-title">Replay</h2>
+              <h2 id="replay-title" tabindex="-1">Replay</h2>
             </div>
             <p id="replay-context" class="replay-context"></p>
           </div>
@@ -105,11 +91,11 @@
               <rect class="map-base map-base-red" x="564" y="38" width="42" height="42" rx="5"></rect>
               <text class="map-label" x="616" y="98" text-anchor="end">Red base</text>
               <circle class="map-pit" cx="200" cy="236" r="24"></circle>
-              <text class="map-label" x="200" y="240" text-anchor="middle">Baron</text>
               <circle class="map-pit" cx="384" cy="456" r="24"></circle>
               <text class="map-label" x="384" y="460" text-anchor="middle">Dragon</text>
               <g id="map-towers" class="map-towers" aria-hidden="true"></g>
               <g id="map-players"></g>
+              <text class="map-label map-baron-label" x="200" y="240" text-anchor="middle">Baron</text>
             </svg>
             <div id="replay-controls" class="replay-controls">
               <div class="playback-buttons">
@@ -122,7 +108,10 @@
               </div>
               <label class="time-control" for="replay-slider">
                 <span id="time-readout">0:00</span>
-                <input id="replay-slider" type="range" min="0" max="0" value="0" aria-label="Replay time">
+                <span class="slider-wrap">
+                  <span id="replay-slider-markers" class="replay-slider-markers" aria-hidden="true"></span>
+                  <input id="replay-slider" type="range" min="0" max="0" value="0" aria-label="Replay time">
+                </span>
                 <span id="time-end">0:00</span>
               </label>
             </div>
@@ -130,7 +119,6 @@
             <div id="map-legend" class="map-legend" aria-label="Map player key">
               <span><i class="legend-circle" aria-hidden="true"></i><span id="blue-team-label">Blue team</span></span>
               <span><i class="legend-diamond" aria-hidden="true"></i><span id="red-team-label">Red team</span></span>
-              <span><i class="legend-study" aria-hidden="true"></i>Team being studied</span>
             </div>
             <p id="replay-empty" class="replay-empty" hidden></p>
             <div id="lead-chart-wrap" class="lead-chart-wrap">
@@ -139,6 +127,7 @@
                 <text id="lead-end-value" class="chart-end-value" x="620" y="12" text-anchor="end"></text>
                 <line class="chart-zero" x1="20" y1="38" x2="620" y2="38"></line>
                 <path id="lead-line" d=""></path>
+                <g id="lead-markers"></g>
                 <circle id="lead-dot" cx="20" cy="38" r="5"></circle>
               </svg>
               <div class="lead-readout"><span>Gold lead</span><strong id="lead-value">—</strong></div>
@@ -167,20 +156,16 @@
 
       <section id="practice-page" class="page-view" aria-labelledby="practice-print-title" hidden>
         <button id="practice-print" class="button-secondary practice-print-button" type="button">Print this page</button>
+        <p id="practice-print-note" class="print-note" role="status" hidden></p>
         <div class="practice-sheet">
           <h1 id="practice-print-title" class="visually-hidden practice-print-title">Film session</h1>
           <p id="practice-summary" class="team-summary"></p>
           <section aria-labelledby="practice-baron-title">
-            <h2 id="practice-baron-title">Baron lesson</h2>
-            <table class="practice-baron-table">
-              <thead>
-                <tr><th scope="col"></th><th id="practice-team-column" scope="col"></th><th scope="col">All teams</th></tr>
-              </thead>
-              <tbody id="practice-baron-counts"></tbody>
-            </table>
+            <h2 id="practice-baron-title">One down, Baron up</h2>
+            <div id="practice-baron-counts" class="practice-episode-groups" aria-label="Episode counts for this team beside all teams"></div>
           </section>
           <section aria-labelledby="practice-baron-film-title">
-            <h2 id="practice-baron-film-title">Baron film</h2>
+            <h2 id="practice-baron-film-title">One-down episodes</h2>
             <div id="practice-baron-film" class="practice-film-list"></div>
           </section>
           <section aria-labelledby="practice-slips-title">
@@ -199,7 +184,7 @@
         </div>
         <p id="opponent-summary" class="team-summary"></p>
         <section class="opponent-watch" aria-labelledby="opponent-watch-title">
-          <h2 id="opponent-watch-title">Watch how they lost leads</h2>
+          <h2 id="opponent-watch-title">One down, Baron up — then watch their film</h2>
           <div id="opponent-slips" class="opponent-slips"></div>
         </section>
         <p class="proof-note">This is film to watch, not a forecast.</p>
@@ -247,6 +232,24 @@
         <section class="proof-section" aria-labelledby="proof-practical-title">
           <h2 id="proof-practical-title">A practical check</h2>
           <p id="proof-practical"></p>
+        </section>
+        <section class="proof-section lead-slip-section" aria-labelledby="lead-slip-title">
+          <h2 id="lead-slip-title">When leads slip</h2>
+          <p id="lesson-slip-sentence" class="lesson-slip-sentence"></p>
+          <div class="late-game-table-wrap">
+            <table class="lead-slip-table">
+              <thead>
+                <tr>
+                  <th scope="col">Game time</th>
+                  <th scope="col">2,000-2,999</th>
+                  <th scope="col">3,000-4,999</th>
+                  <th scope="col">5,000-7,999</th>
+                  <th scope="col">8,000+</th>
+                </tr>
+              </thead>
+              <tbody id="lesson-slip-table"></tbody>
+            </table>
+          </div>
         </section>
         <section class="proof-section" aria-labelledby="proof-buckets-title">
           <h2 id="proof-buckets-title">Games by number of slips</h2>

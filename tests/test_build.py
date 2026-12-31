@@ -52,6 +52,15 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
     assert index["lessons"]["baron"]["adjusted"]["resamples"] == PROOF_RESAMPLES
     assert index["lessons"]["episodes"]["summary"]["episodes"] > 0
     assert index["lessons"]["episodes"]["adjusted"]["resamples"] == PROOF_RESAMPLES
+    assert (output / "index.json").stat().st_size < 200_000
+    assert all(cell["episodes"] for cell in index["lessons"]["episodes"]["cells"])
+    assert all(
+        cell["episodes"]
+        for team in index["lessons"]["episodes"]["by_team"].values()
+        for cell in team["cells"]
+    )
+    for group in ("second", "traded", "alone"):
+        assert {"episodes", "opponent_takes", "leader_takes", "games_won"} <= index["lessons"]["episodes"]["by_group"][group].keys()
     assert "caught_adjustment" not in index["proof"]
     assert len(index["proof"]["kinds"]) == 5
     assert list(index["lessons"]["baron"]["by_time"]) == ["before 25", "25 to 30", "30 on"]
@@ -95,7 +104,7 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
                 assert slip["frames"]
         for clip in data["baron_film"]:
             if "frames" in clip:
-                assert clip["frames"][0]["t"] == max(0, clip["taken_at"] - 75)
+                assert clip["frames"][0]["t"] == max(0, clip["taken_at"] - 15)
                 assert clip["frames"][-1]["t"] == clip["taken_at"] + 15
                 assert any(event["kind"] == "baron" for frame in clip["frames"] for event in frame.get("e", []))
         assert sum("frames" in clip for clip in data["baron_film"]) <= 3
@@ -312,25 +321,25 @@ def test_slips_page_and_proof_copy_keep_scope_and_counts_clear():
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
 
     assert 'id="slip-kind-context"' in html
-    assert 'name: "Baron, one down"' in app
+    assert 'name: "One down, Baron up"' in app
     assert "In all leagues, teams lost" in app
-    assert "moments (${formatNumber(barons)} Barons). Watch" in core
+    assert 'text: `${teamName}: ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths cost Baron. Watch`' in core
     assert "Held up: with one player down" in app
     assert "Did not carry over" in app
     assert "Did not hold up: how often a team lets leads slip" in app
     assert "Could not check whether lost leads carried over between halves." in app
-    assert "Checked every 30 seconds while Baron was up and you were 2,000+ gold ahead" in app
+    assert "Groups are fixed 20 seconds after the first death; Barons counted in the 60 seconds after that." in app
     assert 'content: "×"' in css and "transform: rotate(-45deg)" in css
     assert ".slip-kind-strip { display: flex; flex-wrap: wrap;" in css
     assert "Games by number of slips" in html
     assert "proof-sample-note" in html and "All p values shown here are one-sided." in html
 
 
-def test_baron_copy_names_the_counted_team_and_uses_small_phone_rate_text():
+def test_headcount_panels_keep_their_own_counts_and_small_phone_rate_text():
     css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
 
-    assert 'context: "They took Baron within 90 seconds of you being four against five, while you were ahead."' in app
+    assert 'lessonHeadcountScope.textContent = "Barons counted in the 90 seconds after each recorded headcount while ahead by 2,000 or more; counts are not unique matches."' in app
     assert '`${panel.baronTaker} took ${number(item[panel.barons], 0)} Barons this way.`' in app
     assert 'barons: "opponent_barons", baronTaker: "They"' in app
     assert 'barons: "leader_barons", baronTaker: "You"' in app
@@ -468,23 +477,25 @@ def test_film_session_replay_links_print_button_and_shared_favicon_are_present()
 
     assert 'id="practice-print"' in html
     assert 'id="practice-baron-counts"' in html
-    assert 'id="practice-team-column"' in html
+    assert 'class="practice-episode-groups"' in html
     assert 'id="practice-baron-film"' in html
-    assert '$("#practice-print")' in app and "window.print()" in app
-    assert 'kind: "baron-down"' in app
+    assert '$("#practice-print")' in app and "printWithFallback(window, elements.practicePrintNote)" in app
+    assert 'state.routeKind === "baron-down"' in app and 'kind: "one-down"' in app
     assert "link.href = addressFor(\"slips\"" in app
-    assert '"All ten alive: they took Baron"' in app
-    assert '"One of ours dead: they took Baron"' in app
-    assert '"One of theirs dead: we took Baron"' in app
-    assert '"No Baron replay is available."' in app
+    assert '"A second one dies"' in app
+    assert '"You trade one back"' in app
+    assert '"Nobody else dies"' in app
+    assert '"No replay in demo"' in app
     assert '"practice-film-dates"' in app
-    assert "Our suggestion, the same for every team." in app
+    assert '"for 20 seconds nobody else dies. Trade one back or leave."' in app
+    assert '"a point if no second player dies, two if you also trade one back."' in app
     assert "proofLedLossAnswer(sensitivity.led_loss)" in app
     assert "proofCorrelationAnswer(sensitivity.rate, splitCount, \"slip rates\")" in app
     assert "it is not a confidence interval" in app
     assert 'id="proof-rate-histogram"' in html and 'id="proof-fairness-histogram"' in html
     assert "document.title = `${state.team.name} ${browserPageNames[state.page]} - Hold the Lead`" in app
-    assert 'slip.frames?.length ? "Has replay" : "No replay in demo"' in app
+    assert '"No replay in demo"' in app
+    assert 'node("div", "opponent-slip-link opponent-no-replay")' in app
     assert "data:image/svg+xml," in html
     assert ".practice-print-button { display: none !important; }" in css
 
@@ -514,7 +525,7 @@ def test_slips_filter_and_responsive_layout_match_the_compact_replay_design():
     assert "height: min(440px, calc(100vh - 460px))" in css
     assert "white-space: nowrap" in css
     assert "#lead-start-value" in css or 'x="30" y="12"' in html
-    assert "state.team.baron_headcounts" in app
+    assert "state.team.episode_summary?.by_group" in app
     assert 'id="slip-kind-context"' in html and "In all leagues, teams lost" in app
     assert ".lead-slip-cell small" in css and "font-size: 13px;" in css
     assert "max-width: none" in css
@@ -571,7 +582,7 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     assert "overflow-wrap: anywhere" in css
     assert ".slip-kind-strip { display: grid;" not in css
     assert 'id="slip-kind-strip"' in html
-    assert 'id="lesson-time-table"' in html
+    assert 'id="lesson-episode-table"' in html
     assert ".site-header { min-height: 64px; flex-wrap: wrap;" in mobile
     assert ".site-header nav { flex: 1 0 100%; justify-content: space-between;" in mobile
     assert 'id="lessons-nav" href="#lessons" aria-current="page">Lessons' in html
@@ -581,5 +592,5 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     assert "Match data provided by GRID, © GRID eSports GmbH and Riot Games, Inc.; not endorsed by Riot Games, Cloud9, JetBrains or GRID." in html
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     core = (ROOT / "web" / "core.js").read_text(encoding="utf-8")
-    assert "Watch ${formatNumber(replayCount)}" in core
+    assert "second deaths cost Baron. Watch" in core
     assert "Small sample." in app

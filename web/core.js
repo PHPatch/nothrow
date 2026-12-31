@@ -19,15 +19,56 @@ export function formatRate(value) {
   }).format(rate);
 }
 
-export function baronFilmAction(teamName, headcounts, replayCount) {
-  const down = headcounts?.["4v5"] || {};
-  const takes = Number(down.opponent_takes) || 0;
-  const barons = Number(down.opponent_barons) || 0;
-  const moments = Number(down.moments) || 0;
+export function episodeFilmAction(teamName, secondDeaths) {
+  const takes = Number(secondDeaths?.opponent_takes) || 0;
+  const episodes = Number(secondDeaths?.episodes) || 0;
   return {
-    text: `${teamName}, one dead: they took Baron in ${formatNumber(takes)} of ${formatNumber(moments)} moments (${formatNumber(barons)} Barons). Watch ${formatNumber(replayCount)}`,
-    smallSample: moments < 30,
+    text: `${teamName}: ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths cost Baron. Watch`,
+    smallSample: episodes < 30,
   };
+}
+
+export function printWithFallback(windowLike, notice, delay = 1000) {
+  let receivedBeforePrint = false;
+  notice.hidden = true;
+  const onBeforePrint = () => {
+    receivedBeforePrint = true;
+    notice.hidden = true;
+    windowLike.clearTimeout(timer);
+    windowLike.removeEventListener("beforeprint", onBeforePrint);
+  };
+  windowLike.addEventListener("beforeprint", onBeforePrint, { once: true });
+  const timer = windowLike.setTimeout(() => {
+    windowLike.removeEventListener("beforeprint", onBeforePrint);
+    if (!receivedBeforePrint) {
+      notice.textContent = "Printing is blocked in this window. Open the app in its own tab, or press Ctrl+P (Cmd+P on a Mac).";
+      notice.hidden = false;
+    }
+  }, delay);
+  try {
+    windowLike.print();
+  } catch {
+    return;
+  }
+}
+
+export function replayMarkers(slip) {
+  const markers = slip?.markers || {};
+  if (markers.first_death !== undefined) {
+    const result = [{ at: Number(markers.first_death), label: "1st death" }];
+    if (markers.second_death_or_trade !== null && markers.second_death_or_trade !== undefined) {
+      result.push({ at: Number(markers.second_death_or_trade), label: slip.group === "traded" ? "trade" : "2nd death" });
+    }
+    const baronAt = markers.baron_take ?? slip.taken_at;
+    if (baronAt !== null && baronAt !== undefined) result.push({ at: Number(baronAt), label: "Baron" });
+    return result.filter((marker) => Number.isFinite(marker.at));
+  }
+  const baronAt = markers.baron_take ?? (slip.kind === "baron-down" ? slip.taken_at : null);
+  if (baronAt !== null && baronAt !== undefined) return [{ at: Number(baronAt), label: "Baron" }];
+  const loss = Number(slip?.lost) > 0
+    ? `lost ${formatNumber(slip.lost)} gold`
+    : String(slip?.text || "").match(/(?:^|\. )(Lost [^.]+)\./)?.[1] || slipKindLabel(slip?.kind);
+  return Number.isFinite(Number(slip?.start)) ? [{ at: Number(slip.start), label: `Slip · ${loss}` }] : [];
 }
 
 export function proofLedLossAnswer(sensitivity) {

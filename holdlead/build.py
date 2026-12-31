@@ -322,6 +322,7 @@ def _baron_film(games, moments, team_id):
             "side": team_info.get("side"),
             "start": taken_at,
             "taken_at": taken_at,
+            "markers": {"baron_take": taken_at},
             "lead_before": moment["lead"],
             "lead_after": moment["lead"],
             "lost": 0,
@@ -343,7 +344,7 @@ def _baron_film(games, moments, team_id):
     for item in film[:3]:
         item["frames"] = replay_window(
             item["_game"],
-            max(0, item["taken_at"] - 75),
+            max(0, item["taken_at"] - 15),
             item["taken_at"] + 15,
             interval=6,
         )
@@ -355,27 +356,33 @@ def _baron_film(games, moments, team_id):
 def _episode_film(games, episodes, team_id):
     game_by_id = {str(game.get("game_id")): game for game in games if game.get("game_id") is not None}
     team_episodes = [
-        {**episode, "game": episode.get("number")}
+        {**episode, "game": episode.get("number"), "start": episode["t"]}
         for episode in episodes
         if episode["team"] == str(team_id)
     ]
     newest_first = lambda item: (item.get("date") or "", item.get("game") or 0, item["t"])
-    selected = []
-    for group, outcome in (("second", "opponent"), ("traded", "leader")):
-        candidates = sorted(
+    team_episodes.sort(key=newest_first, reverse=True)
+    team_episodes.sort(key=lambda item: (item["group"] != "second" or item["outcome"] != "opponent"))
+    priorities = (("second", "opponent"), ("alone", "opponent"), ("traded", "leader"))
+    replay_candidates = []
+    for group, outcome in priorities:
+        replay_candidates.extend(sorted(
             (item for item in team_episodes if item["group"] == group and item["outcome"] == outcome),
             key=newest_first,
             reverse=True,
-        )
-        selected.extend(candidates[:max(0, 4 - len(selected))])
-    for item in selected:
+        ))
+    replay_candidates.extend(sorted(team_episodes, key=newest_first, reverse=True))
+    selected = replay_candidates[:4]
+    for item in team_episodes:
         game = game_by_id.get(str(item["game_id"]))
         if not game:
+            continue
+        if item not in selected:
             continue
         end = item["taken_at"] + 10 if item["taken_at"] is not None else item["t"] + 80
         item["_game"] = game
         item["_frames"] = replay_window(game, max(0, item["t"] - 15), end)
-    return selected
+    return team_episodes
 
 
 def _baron_headcounts(moments):
@@ -552,9 +559,15 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
             default="",
         )
         team_moments = [moment for moment in baron_moments if moment["team"] == team_id]
+        episode_summary = episode_analysis["by_team"].get(team_id, {})
         teams.append({
             **row,
             "baron_headcounts": _baron_headcounts(team_moments),
+            "episode_summary": {
+                "episodes": episode_summary.get("episodes", 0),
+                "games": episode_summary.get("games", 0),
+                "by_group": episode_summary.get("by_group", {}),
+            },
             "last_game": last_game or None,
             "file": team_path.name,
         })

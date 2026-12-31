@@ -4,15 +4,15 @@ Hold the Lead is a browser film-review tool that helps League of Legends coaches
 
 ## Finding
 
-Across 1,695 professional matches from GRID in 2025 and 2026, opponents took Baron in 333 of 6,036 sampled moments with all ten players alive (5.5%), and in 65 of 407 moments with one of your players dead (16.0%); when one of theirs was dead, the leader took Baron in 501 of 1,023 moments (49.0%).
+Across 535 Baron-up episodes in 441 matches, a second player died within 20 seconds in 82 of 209 cases (39%); nobody else died in 30 of 217 (14%). After a trade, the leader took Baron in 41 of 109 cases (38%), and the opponent took it in 3 of 109 (3%). At the same time and lead, opponents took Baron about 3.5 times as often after a second death. These are links in film, not proof of cause: a second death often comes from a fight already going badly. Groups are fixed 20 seconds after the first death; Barons are counted in the following 60 seconds.
 
-The minute-and-lead-adjusted comparison is 2.8 times as often (95% game-resample range 2.2–3.6); these are 30-second moments, so more than one moment can describe the same Baron.
+The earlier head-count check found opponent Baron takes in 333 of 6,036 all-alive moments (5.5%) and 65 of 407 moments with one of your players dead (16.0%); leaders took Baron in 501 of 1,023 moments with one opponent dead (49.0%).
 
 ## Five minutes with a coach
 
-1. Pick a team on Lessons and compare the three head-count panels.
-2. On Slips, choose **Baron, one down** and open a replay. Pause before Baron is taken and check who is alive.
-3. Use the same clip in a team film session; treat it as review of this match, not a forecast.
+1. Pick a team on Lessons. Compare the three episode panels and the time/lead table; check the counts under each percentage.
+2. On Slips, choose **One down, Baron up**. Watch from 15 seconds before the first death and use the labelled ticks to review the next 20 seconds.
+3. In Film session, compare the team's groups with all teams, then try the drill: hold for 20 seconds, trade one back or leave. This is review, not a forecast.
 
 ## What did not hold up
 

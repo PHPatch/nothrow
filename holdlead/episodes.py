@@ -213,9 +213,43 @@ def _summary(episodes):
         "alone": sum(episode["group"] == "alone" for episode in episodes),
         "opponent_takes": sum(episode["outcome"] == "opponent" for episode in episodes),
         "leader_takes": sum(episode["outcome"] == "leader" for episode in episodes),
-        "games_won": sum(episode["won"] for episode in episodes),
+        "games_won": len({episode["game_id"] for episode in episodes if episode["won"]}),
         "games": len({episode["game_id"] for episode in episodes}),
     }
+
+
+def _group_summary(episodes):
+    result = _summary(episodes)
+    for group in ("second", "traded", "alone"):
+        result.pop(group)
+    total = result["episodes"]
+    result["opponent_rate"] = result["opponent_takes"] / total if total else 0
+    result["leader_rate"] = result["leader_takes"] / total if total else 0
+    return result
+
+
+def _summary_by_group(episodes):
+    return {
+        group: _group_summary([episode for episode in episodes if episode["group"] == group])
+        for group in ("second", "traded", "alone")
+    }
+
+
+def _comparison_cells(episodes):
+    result = []
+    for _, _, time_band in TIME_BANDS:
+        for _, _, lead_band in LEAD_BANDS:
+            cell = [
+                episode for episode in episodes
+                if episode["time_band"] == time_band and episode["lead_band"] == lead_band
+            ]
+            result.append({
+                "time_band": time_band,
+                "lead_band": lead_band,
+                "second": _group_summary([episode for episode in cell if episode["group"] == "second"]),
+                "no_second": _group_summary([episode for episode in cell if episode["group"] != "second"]),
+            })
+    return result
 
 
 def _by_label(episodes, field, labels):
@@ -225,7 +259,7 @@ def _by_label(episodes, field, labels):
             rows = [episode for episode in episodes if str(episode[field]) == str(label)]
         else:
             rows = [episode for episode in episodes if episode[field] == label]
-        result[label] = _summary(rows)
+        result[label] = {**_summary(rows), "by_group": _summary_by_group(rows)}
     return result
 
 
@@ -240,7 +274,15 @@ def _cells(episodes, seasons, team=None):
                     and episode["lead_band"] == lead_band
                     and episode["time_band"] == time_band
                 ]
-                cell = {"season": season, "lead_band": lead_band, "time_band": time_band, **_summary(rows)}
+                if not rows:
+                    continue
+                cell = {
+                    "season": season,
+                    "lead_band": lead_band,
+                    "time_band": time_band,
+                    **_summary(rows),
+                    "by_group": _summary_by_group(rows),
+                }
                 if team is not None:
                     cell["team"] = team
                 result.append(cell)
@@ -317,10 +359,17 @@ def analyze_episodes(games, bootstrap_resamples=500, seed=20260404):
         by_team[team] = {
             "name": teams[team],
             **_summary(rows),
+            "by_group": {
+                **_summary_by_group(rows),
+            },
             "cells": _cells(rows, seasons, team),
         }
     return {
         "summary": _summary(episodes),
+        "by_group": {
+            **_summary_by_group(episodes),
+        },
+        "comparison_cells": _comparison_cells(episodes),
         "by_season": _by_label(episodes, "season", [str(season) for season in seasons]),
         "by_lead_band": _by_label(episodes, "lead_band", [label for _, _, label in LEAD_BANDS]),
         "by_time_band": _by_label(episodes, "time_band", [label for _, _, label in TIME_BANDS]),

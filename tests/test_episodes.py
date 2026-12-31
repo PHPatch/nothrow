@@ -150,12 +150,24 @@ def test_analysis_reports_episode_counts_by_season_lead_time_and_team():
     assert result["summary"]["leader_takes"] == 2
     assert result["summary"]["games_won"] == 4
     assert result["summary"]["games"] == 4
+    assert result["by_group"]["second"]["episodes"] == 2
+    assert result["by_group"]["second"]["opponent_takes"] == 1
+    assert result["by_group"]["second"]["leader_takes"] == 1
+    assert result["by_group"]["second"]["opponent_rate"] == 0.5
+    assert result["by_group"]["traded"]["opponent_takes"] == 1
+    assert result["by_group"]["alone"]["leader_takes"] == 1
+    compared = next(
+        cell for cell in result["comparison_cells"]
+        if cell["time_band"] == "25 to 30" and cell["lead_band"] == "2,000-3,999"
+    )
+    assert compared["second"]["episodes"] == 2
+    assert compared["no_second"]["episodes"] == 2
     assert result["by_season"]["2025"]["episodes"] == 4
     cell = next(cell for cell in result["cells"] if cell["season"] == 2025 and cell["episodes"])
     assert cell["lead_band"] == "2,000-3,999"
     assert cell["time_band"] == "25 to 30"
     assert result["by_team"][BLUE]["episodes"] == 4
-    assert len(result["by_team"][BLUE]["cells"]) == 9
+    assert len(result["by_team"][BLUE]["cells"]) == 1
     team_cell = next(cell for cell in result["by_team"][BLUE]["cells"] if cell["episodes"])
     assert team_cell["team"] == BLUE
     assert team_cell["games"] == 4
@@ -164,3 +176,46 @@ def test_analysis_reports_episode_counts_by_season_lead_time_and_team():
     assert result["adjusted"]["upper"] is not None
     assert result["adjusted"]["resamples"] == 20
     assert result["adjusted"]["seed"] == 31
+
+
+def test_group_counts_are_available_in_every_band_season_and_team_summary():
+    records = [
+        game([kill(1500, "blue-0"), kill(1510, "blue-1"), baron(1521, RED)], game_id="second-opponent"),
+        game([kill(1500, "blue-0"), kill(1510, "blue-1"), baron(1521, BLUE)], game_id="second-leader"),
+        game([kill(1500, "blue-0"), kill(1510, "red-0"), baron(1521, RED)], game_id="traded-opponent"),
+        game([kill(1500, "blue-0"), baron(1521, BLUE)], game_id="alone-leader"),
+    ]
+
+    result = analyze_episodes(records, bootstrap_resamples=20, seed=31)
+    expected = {
+        "second": {"episodes": 2, "opponent_takes": 1, "leader_takes": 1, "games_won": 2},
+        "traded": {"episodes": 1, "opponent_takes": 1, "leader_takes": 0, "games_won": 1},
+        "alone": {"episodes": 1, "opponent_takes": 0, "leader_takes": 1, "games_won": 1},
+    }
+    populated = result["cells"][0]
+
+    summaries = [
+        result["by_team"][BLUE],
+        result["by_season"]["2025"],
+        result["by_time_band"]["25 to 30"],
+        result["by_lead_band"]["2,000-3,999"],
+        populated,
+    ]
+    for summary in summaries:
+        for group, counts in expected.items():
+            assert {key: summary["by_group"][group][key] for key in counts} == counts
+    assert result["by_team"][BLUE]["cells"] == [populated | {"team": BLUE}]
+
+
+def test_games_won_counts_matches_once_when_a_group_has_repeated_episodes():
+    record = game([
+        kill(1500, "blue-0"),
+        {"t": 1600, "kind": "respawn", "player": "blue-0"},
+        kill(1700, "blue-1"),
+    ])
+
+    result = analyze_episodes([record], bootstrap_resamples=20, seed=31)
+
+    assert result["by_group"]["alone"]["episodes"] == 2
+    assert result["by_group"]["alone"]["games"] == 1
+    assert result["by_group"]["alone"]["games_won"] == 1

@@ -2,7 +2,7 @@ import {
   addressFor,
   aliveHeadcountCaption,
   assignPlayerInitials,
-  baronFilmAction,
+  episodeFilmAction,
   describeMapPlayers,
   filterSlips,
   formatRate,
@@ -13,10 +13,12 @@ import {
   linePath,
   mapPoint,
   opponentSentence,
+  printWithFallback,
   proofLedLossAnswer,
   recentFirstSlips,
   replayFirstSlips,
   recentOpponent,
+  replayMarkers,
   replayCaption,
   resolveAddress,
   slipKindLabel,
@@ -32,20 +34,22 @@ const elements = {
   pageTitle: $("#page-title"), lessonsNav: $("#lessons-nav"), slipsNav: $("#slips-nav"), practiceNav: $("#practice-nav"), opponentNav: $("#opponent-nav"),
   proofNav: $("#proof-nav"), lessonsPage: $("#lessons-page"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"),
   lessonsHeadline: $("#lessons-headline"), lessonBaronPicture: $("#lesson-baron-picture"),
-  lessonScope: $("#lesson-scope"),
-  lessonFilmAction: $("#lesson-film-action"), lessonTimeSentence: $("#lesson-time-sentence"),
-  lessonTimeTable: $("#lesson-time-table"), lessonSlipSentence: $("#lesson-slip-sentence"), lessonSlipTable: $("#lesson-slip-table"),
+  lessonEpisodePicture: $("#lesson-episode-picture"), lessonScope: $("#lesson-scope"),
+  lessonHeadcountScope: $("#lesson-headcount-scope"), lessonFilmAction: $("#lesson-film-action"),
+  lessonTimeSentence: $("#lesson-time-sentence"), lessonTimeTable: $("#lesson-episode-table"),
+  lessonSlipSentence: $("#lesson-slip-sentence"), lessonSlipTable: $("#lesson-slip-table"),
   slipKindStrip: $("#slip-kind-strip"), slipKindContext: $("#slip-kind-context"),
   summary: $("#team-summary"), rateSentence: $("#rate-sentence"),
-  replayContext: $("#replay-context"), map: $("#game-map"), players: $("#map-players"), towers: $("#map-towers"), mapDescription: $("#map-player-summary"),
+  replayTitle: $("#replay-title"), replayContext: $("#replay-context"), map: $("#game-map"), players: $("#map-players"), towers: $("#map-towers"), mapDescription: $("#map-player-summary"),
   playerList: $("#map-player-list"),
   mapLegend: $("#map-legend"), blueTeamLabel: $("#blue-team-label"), redTeamLabel: $("#red-team-label"),
   replayEmpty: $("#replay-empty"), chartWrap: $("#lead-chart-wrap"), leadLine: $("#lead-line"),
-  leadDot: $("#lead-dot"), leadValue: $("#lead-value"), leadStartValue: $("#lead-start-value"), leadEndValue: $("#lead-end-value"), caption: $("#replay-caption"),
+  leadDot: $("#lead-dot"), leadMarkers: $("#lead-markers"), leadValue: $("#lead-value"), leadStartValue: $("#lead-start-value"), leadEndValue: $("#lead-end-value"), caption: $("#replay-caption"),
   controls: $("#replay-controls"), play: $("#play-button"), slider: $("#replay-slider"),
+  sliderMarkers: $("#replay-slider-markers"),
   time: $("#time-readout"), timeEnd: $("#time-end"), hasReplayFilter: $("#has-replay-filter"),
   lostFilter: $("#lost-filter"), list: $("#slip-list"), count: $("#slip-count"),
-  practiceSummary: $("#practice-summary"), practiceTeamColumn: $("#practice-team-column"), practiceBaronCounts: $("#practice-baron-counts"),
+  practiceSummary: $("#practice-summary"), practicePrintNote: $("#practice-print-note"), practiceBaronCounts: $("#practice-baron-counts"),
   practiceBaronFilm: $("#practice-baron-film"), practiceSlips: $("#practice-slips"),
   practiceDrill: $("#practice-drill"), practiceNote: $("#practice-note"),
   opponentPicker: $("#opponent-picker"), opponentSummary: $("#opponent-summary"), opponentSlips: $("#opponent-slips"),
@@ -180,7 +184,9 @@ function applySlipRoute() {
   elements.lostFilter.checked = false;
   state.selectedSlip = null;
   if (!state.routeGameId || !state.detail) return;
-  const source = state.routeKind === "baron-down" ? state.detail.baron_film || [] : state.detail.slips || [];
+  const source = state.routeKind === "one-down"
+    ? state.detail.episodes || []
+    : state.routeKind === "baron-down" ? state.detail.baron_film || [] : state.detail.slips || [];
   const index = source.findIndex((slip) =>
     String(slip.game_id) === String(state.routeGameId)
       && (state.routeStart === null || Number(slip.start) === Number(state.routeStart)));
@@ -252,10 +258,10 @@ function renderSlipKindStrip() {
   const entries = [
     { kind: "all", name: "All kinds", count: state.team.slips, context: "Choose a kind to see how often teams lost games with that kind of slip." },
     {
-      kind: "baron-down",
-      name: "Baron, one down",
-      count: state.team.baron_headcounts?.["4v5"]?.opponent_barons || 0,
-      context: "They took Baron within 90 seconds of you being four against five, while you were ahead.",
+      kind: "one-down",
+      name: "One down, Baron up",
+      count: state.team.episode_summary?.episodes || 0,
+      context: "The 20 seconds after your first death, while Baron is up.",
     },
   ];
   for (const kind of LESSON_KINDS) {
@@ -387,80 +393,84 @@ function renderBaronPicture(headcounts) {
   }
 }
 
+function renderEpisodePicture(groups) {
+  elements.lessonEpisodePicture.replaceChildren();
+  const panels = [
+    { key: "second", title: "A second one dies", yours: 3, theirs: 5, result: "opponent", meaning: "They take Baron" },
+    { key: "alone", title: "Nobody else dies", yours: 4, theirs: 5, result: "opponent", meaning: "They take Baron" },
+    { key: "traded", title: "You trade one back", yours: 4, theirs: 4, result: "leader", meaning: "You take Baron" },
+  ];
+  for (const panel of panels) {
+    const item = groups[panel.key] || {};
+    const episodes = Number(item.episodes) || 0;
+    const takes = Number(item[`${panel.result}_takes`]) || 0;
+    const card = node("article", "baron-headcount-panel episode-panel");
+    const marks = node("div", "baron-headcount-marks");
+    marks.setAttribute("role", "img");
+    marks.setAttribute("aria-label", `${panel.yours} of your players alive and ${panel.theirs} opponents alive`);
+    for (const [label, alive, side] of [["Your team", panel.yours, "yours"], ["Their team", panel.theirs, "theirs"]]) {
+      const row = node("div", "baron-mark-row");
+      row.setAttribute("aria-hidden", "true");
+      row.dataset.team = label;
+      for (let index = 0; index < 5; index += 1) {
+        row.append(node("span", `baron-player-mark ${side}${index < alive ? "" : " is-dead"}`));
+      }
+      marks.append(row);
+    }
+    card.append(
+      marks,
+      node("h2", "baron-headcount-title", panel.title),
+      node("strong", `baron-headcount-number ${panel.result === "leader" ? "you-take" : "they-take"}`, rateText(episodes ? takes / episodes : 0)),
+      node("span", "baron-headcount-meaning", panel.meaning),
+      node("p", "baron-headcount-detail", `${number(takes, 0)} of ${number(episodes, 0)}`),
+    );
+    if (panel.key === "traded") {
+      const opponentTakes = Number(item.opponent_takes) || 0;
+      card.append(node("p", "baron-headcount-detail", `They take it ${rateText(episodes ? opponentTakes / episodes : 0)} (${number(opponentTakes, 0)} of ${number(episodes, 0)}).`));
+    }
+    elements.lessonEpisodePicture.append(card);
+  }
+}
+
 function renderLessons() {
   if (!state.index || !state.team) return;
   const lessons = state.index.lessons || {};
   const baron = lessons.baron || {};
   const headcounts = baron.headcounts || {};
-  elements.lessonsHeadline.textContent = "Ahead with Baron up? Count heads first.";
-  const seasons = (state.index.seasons || []).map(Number).filter(Number.isFinite).sort((left, right) => left - right);
-  const leagues = state.index.leagues || [];
-  const leagueText = leagues.length > 1 ? `${leagues.slice(0, -1).join(", ")} and ${leagues.at(-1)}` : leagues[0] || "league labels unavailable";
-  const seasonText = seasons.length > 1 ? `${seasons.slice(0, -1).join(", ")} and ${seasons.at(-1)}` : seasons[0] || "season years unavailable";
-  elements.lessonScope.textContent = `Checked every 30 seconds while Baron was up and you were 2,000+ gold ahead: who took it in the next 90 seconds? ${leagueText}, ${seasonText}.${state.index.invented ? " Invented sample data, not league-wide results." : ""}`;
+  const episodes = lessons.episodes || {};
+  const summary = episodes.summary || {};
+  const groups = episodes.by_group || {};
+  elements.lessonsHeadline.textContent = "One down with Baron up? Don't lose a second.";
+  renderEpisodePicture(groups);
+  elements.lessonScope.textContent = `Groups are fixed 20 seconds after the first death; Barons counted in the 60 seconds after that. ${number(summary.episodes, 0)} cases in ${number(summary.games, 0)} matches. This is a link, not proof of cause: a second death often comes from a fight already going badly.${state.index.invented ? " Invented sample data." : ""}`;
   renderBaronPicture(headcounts);
+  elements.lessonHeadcountScope.textContent = "Barons counted in the 90 seconds after each recorded headcount while ahead by 2,000 or more; counts are not unique matches.";
   elements.lessonFilmAction.replaceChildren();
-  const film = state.detail?.baron_film || [];
-  const replayCount = film.filter((item) => item.frames?.length).length;
-  if (replayCount) {
-    const action = baronFilmAction(state.team.name, state.team.baron_headcounts, replayCount);
-    const link = node("a", "button-secondary", action.text);
-    link.href = addressFor("slips", state.team.team, null, { kind: "baron-down" });
-    elements.lessonFilmAction.append(link);
-    if (action.smallSample) elements.lessonFilmAction.append(node("small", "small-sample", "Small sample."));
-  } else {
-    elements.lessonFilmAction.append(node("p", "", `No Baron replay available for ${state.team.name}.`));
-  }
+  const secondDeaths = state.team.episode_summary?.by_group?.second || {};
+  const action = episodeFilmAction(state.team.name, secondDeaths);
+  const link = node("a", "button-secondary", action.text);
+  link.href = addressFor("slips", state.team.team, null, { kind: "one-down" });
+  elements.lessonFilmAction.append(link);
+  if (action.smallSample) elements.lessonFilmAction.append(node("small", "small-sample", "Small sample."));
 
   elements.lessonTimeTable.replaceChildren();
-  for (const [period, label] of [["before 25", "Before 25:00"], ["25 to 30", "25:00–30:00"], ["30 on", "After 30:00"]]) {
-    const counts = baron.by_time?.[period]?.headcounts || {};
+  for (const cellData of episodes.comparison_cells || []) {
     const row = node("tr");
-    row.append(node("th", "", label));
-    for (const key of ["5v5", "4v5"]) {
-      const item = counts[key] || {};
-      row.append(node("td", "", `${rateText(item.opponent_rate)} · ${number(item.opponent_takes, 0)}/${number(item.moments, 0)}`));
+    row.append(node("th", "", `${cellData.time_band} · ${cellData.lead_band}`));
+    for (const key of ["second", "no_second"]) {
+      const item = cellData[key] || {};
+      row.append(node("td", "", `${rateText(item.opponent_rate)} · ${number(item.opponent_takes, 0)} of ${number(item.episodes, 0)}`));
     }
     elements.lessonTimeTable.append(row);
   }
-  const adjusted = baron.adjusted || {};
+  const adjusted = episodes.adjusted || {};
   const ratioAvailable = adjusted.ratio !== null && adjusted.ratio !== undefined;
-  const ratioText = ratioAvailable ? `${Number(adjusted.ratio).toFixed(1)} times as often` : "not available";
   const rangeText = adjusted.lower === null || adjusted.lower === undefined || adjusted.upper === null || adjusted.upper === undefined
-    ? "likely range unavailable"
-    : `likely range ${Number(adjusted.lower).toFixed(1)} to ${Number(adjusted.upper).toFixed(1)}`;
+    ? "range unavailable"
+    : `range ${Number(adjusted.lower).toFixed(1)}–${Number(adjusted.upper).toFixed(1)}`;
   elements.lessonTimeSentence.textContent = ratioAvailable
-    ? `Partly, but not only. At the same time in the game and with the same size of lead, the opponent takes Baron ${ratioText} when one of yours is dead (${rangeText}).`
-    : "Partly, but not only. At the same time in the game and with the same size of lead, the opponent's Baron-take risk ratio is not available.";
-
-  const cells = lessons.lead_slips || [];
-  const earlyBig = cells.find((cell) => cell.time === "12-20" && cell.lead === "8,000+");
-  const lateBig = cells.find((cell) => cell.time === "30+" && cell.lead === "8,000+");
-  const fold = (cell) => Number(cell?.slip_chance) || 0;
-  const times = earlyBig?.observations && lateBig?.observations && fold(earlyBig) > 0
-    ? fold(lateBig) / fold(earlyBig)
-    : null;
-  elements.lessonSlipSentence.textContent = times !== null && Number.isFinite(times)
-    ? `After 30:00 a slip is about ${number(times, 1)} times as likely, even with a big lead. Small print: share of those games the team went on to lose. Fights can be worth more gold late in the game.`
-    : "Slip chances are shown across time and lead sizes. Small print: share of those games the team went on to lose.";
-  elements.lessonSlipTable.replaceChildren();
-  const maximum = Math.max(0.01, ...cells.map((cell) => Number(cell.slip_chance) || 0));
-  for (const time of ["12-20", "20-25", "25-30", "30+"]) {
-    const row = node("tr");
-    row.append(node("th", "", time));
-    for (const lead of ["2,000-2,999", "3,000-4,999", "5,000-7,999", "8,000+"]) {
-      const item = cells.find((cell) => cell.time === time && cell.lead === lead) || {};
-      const cell = node("td", "lead-slip-cell");
-      const intensity = Math.min(1, (Number(item.slip_chance) || 0) / maximum);
-      cell.style.backgroundColor = `rgba(40, 108, 87, ${0.08 + intensity * 0.32})`;
-      cell.append(
-        node("strong", "", rateText(item.slip_chance)),
-        node("small", "", `${rateText(item.loss_share)} lost`),
-      );
-      row.append(cell);
-    }
-    elements.lessonSlipTable.append(row);
-  }
+    ? `At the same time and lead, ${Number(adjusted.ratio).toFixed(1)} times as often (${rangeText}).`
+    : "At the same time and lead, the adjusted ratio is not available.";
 }
 
 function renderProofScatter(container, question, title) {
@@ -703,49 +713,55 @@ function renderProof() {
 
 function renderPractice() {
   if (!state.detail || !state.team) return;
-  elements.practiceSummary.textContent = `${state.team.name} · Baron with a lead`;
-  elements.practiceTeamColumn.textContent = state.team.name;
+  elements.practiceSummary.textContent = `${state.team.name} · One down, Baron up`;
   elements.practiceBaronCounts.replaceChildren();
-  const teamCounts = state.team.baron_headcounts || {};
-  const leagueCounts = state.index.lessons?.baron?.headcounts || {};
-  for (const key of ["5v5", "4v5", "5v4"]) {
-    const own = teamCounts[key] || {};
-    const league = leagueCounts[key] || {};
-    const isLeaderTake = key === "5v4";
-    const outcomeCount = isLeaderTake ? "leader_takes" : "opponent_takes";
-    const outcomeRate = isLeaderTake ? "leader_rate" : "opponent_rate";
-    const row = node("tr");
-    row.append(
-      node("th", "", key === "5v5" ? "All ten alive: they took Baron" : key === "4v5" ? "One of ours dead: they took Baron" : "One of theirs dead: we took Baron"),
-      node("td", "", `${number(own[outcomeCount], 0)} of ${number(own.moments, 0)} (${rateText(own[outcomeRate])})`),
-      node("td", "", `${number(league[outcomeCount], 0)} of ${number(league.moments, 0)} (${rateText(league[outcomeRate])})`),
-    );
-    elements.practiceBaronCounts.append(row);
+  const teamGroups = state.team.episode_summary?.by_group || {};
+  const allGroups = state.index.lessons?.episodes?.by_group || {};
+  const groupLabels = { second: "A second one dies", traded: "You trade one back", alone: "Nobody else dies" };
+  for (const key of ["second", "traded", "alone"]) {
+    const own = teamGroups[key] || {};
+    const all = allGroups[key] || {};
+    const card = node("article", "practice-episode-group");
+    card.append(node("h3", "", groupLabels[key]));
+    for (const [label, counts] of [[state.team.name, own], ["All teams", all]]) {
+      const episodes = Number(counts.episodes) || 0;
+      const opponentTakes = Number(counts.opponent_takes) || 0;
+      const leaderTakes = Number(counts.leader_takes) || 0;
+      const line = node("p", "practice-episode-counts");
+      line.append(
+        node("strong", "", `${label}: `),
+        document.createTextNode(`${number(opponentTakes, 0)} of ${number(episodes, 0)} they take Baron (${rateText(episodes ? opponentTakes / episodes : 0)}); `),
+        document.createTextNode(`${number(leaderTakes, 0)} of ${number(episodes, 0)} you take Baron (${rateText(episodes ? leaderTakes / episodes : 0)}); `),
+        document.createTextNode(`${number(counts.games_won, 0)} matches won.`),
+      );
+      card.append(line);
+    }
+    if (Number(own.episodes) < 30) {
+      card.append(node("small", "small-sample", "Small sample: read the film, not the percentage"));
+    }
+    elements.practiceBaronCounts.append(card);
   }
 
   elements.practiceBaronFilm.replaceChildren();
-  const film = state.detail.baron_film || [];
+  const film = state.detail.episodes || [];
   const replayFilm = film.filter((item) => item.frames?.length);
   if (!film.length) {
-    elements.practiceBaronFilm.append(node("p", "", "No Baron film: this team had no recorded opponent Baron take within 90 seconds of a 4v5 lead moment."));
+    elements.practiceBaronFilm.append(node("p", "", "No one-down episodes are available to review."));
   } else {
-    for (const item of replayFilm) {
-      const link = node("a", "practice-example-link");
-      link.href = addressFor("slips", state.team.team, null, {
-        kind: "baron-down",
-        gameId: item.game_id,
-        start: item.start,
-      });
+    for (const item of film) {
       const gameNumber = item.game === null || item.game === undefined ? "?" : number(item.game, 0);
-      link.append(
-        node("strong", "", `${item.date || "Date not recorded"} · Game ${gameNumber} vs ${item.opponent} · ${formatTime(item.taken_at)}`),
-        node("span", "", item.text),
-      );
-      elements.practiceBaronFilm.append(link);
+      const group = item.group === "second" ? "A second one dies" : item.group === "traded" ? "You trade one back" : "Nobody else dies";
+      const outcome = item.outcome === "opponent" ? "They take Baron" : item.outcome === "leader" ? "You take Baron" : "No Baron take";
+      const label = `${item.date || "Date not recorded"} · Game ${gameNumber} vs ${item.opponent} · ${group} · ${outcome}`;
+      if (item.frames?.length) {
+        const link = node("a", "practice-example-link");
+        link.href = addressFor("slips", state.team.team, null, { kind: "one-down", gameId: item.game_id, start: item.start });
+        link.append(node("strong", "", label), node("span", "", "Watch replay"));
+        elements.practiceBaronFilm.append(link);
+      } else {
+        elements.practiceBaronFilm.append(node("p", "practice-film-dates", `${label} · No replay in demo`));
+      }
     }
-    const dates = [...new Set(film.filter((item) => !item.frames?.length).map((item) => item.date || "Date not recorded"))];
-    if (dates.length) elements.practiceBaronFilm.append(node("p", "practice-film-dates", `More Baron takes, no replay: ${dates.join(", ")}.`));
-    if (!replayFilm.length && !dates.length) elements.practiceBaronFilm.append(node("p", "", "No Baron replay is available."));
   }
 
   elements.practiceSlips.replaceChildren();
@@ -771,17 +787,16 @@ function renderPractice() {
   }
 
   elements.practiceDrill.replaceChildren(node("h2", "", "Practice drill"));
-  elements.practiceDrill.append(node("p", "drill-suggestion", "Our suggestion, the same for every team."));
   for (const [label, text] of [
     ["Setup", "you are 3,000 ahead at 28:00, Baron is up, one of yours just died."],
-    ["Goal", "give up ground, not Baron: no fight until all five are alive."],
-    ["Score", "a point if the opponent does not get Baron before the respawn."],
+    ["Goal", "for 20 seconds nobody else dies. Trade one back or leave."],
+    ["Score", "a point if no second player dies, two if you also trade one back."],
   ]) {
     const line = node("p", "drill-line");
     line.append(node("strong", "", `${label}: `), document.createTextNode(text));
     elements.practiceDrill.append(line);
   }
-  elements.practiceNote.textContent = "In our test, the kinds of slip a team had did not carry over to later matches. This is review, not diagnosis.";
+  elements.practiceNote.textContent = "This is film review, not a forecast.";
 }
 
 async function renderOpponent() {
@@ -809,23 +824,44 @@ async function renderOpponent() {
   const file = opponent.file || `team-${encodeURIComponent(opponent.team)}.json`;
   const detail = await getJson(`${state.source}/${file}`);
   if (!isLatestRequest(request, state.opponentRequest) || String(state.opponentId) !== String(opponent.team)) return;
+  const episodes = replayFirstSlips(detail.episodes || []).slice(0, 3);
+  if (episodes.length) {
+    elements.opponentSlips.append(node("h3", "opponent-episode-heading", "One down, Baron up"));
+    for (const episode of episodes) {
+      const gameNumber = episode.game === null || episode.game === undefined ? "?" : number(episode.game, 0);
+      const label = `${episode.date || "Date not recorded"} · Game ${gameNumber} vs ${episode.opponent_name || episode.opponent || "opponent"}`;
+      if (episode.frames?.length) {
+        const link = node("a", "opponent-slip-link");
+        link.href = addressFor("slips", opponent.team, null, { kind: "one-down", gameId: episode.game_id, start: episode.start });
+        link.append(node("strong", "", label), node("span", "", episodeDetails(episode)), node("span", "opponent-watch-action", "Watch replay"));
+        elements.opponentSlips.append(link);
+      } else {
+        const item = node("div", "opponent-slip-link opponent-no-replay");
+        item.append(node("strong", "", label), node("span", "", episodeDetails(episode)), node("span", "opponent-watch-action", "No replay in demo"));
+        elements.opponentSlips.append(item);
+      }
+    }
+  }
   const slips = detail.slips || [];
   const candidates = recentFirstSlips(slips).slice(0, 3);
   if (!candidates.length) {
-    elements.opponentSlips.append(node("p", "", "No opponent slips are available to review."));
+    if (!episodes.length) elements.opponentSlips.append(node("p", "", "No opponent slips are available to review."));
     return;
   }
+  elements.opponentSlips.append(node("h3", "opponent-slip-heading", "Other slips"));
   for (const slip of candidates) {
     const gameNumber = slip.game === null || slip.game === undefined ? "?" : number(slip.game, 0);
     const event = [slip.date || "Date not recorded", slip.event, `Game ${gameNumber}`, `vs ${slip.opponent || "Unknown opponent"}`, slipKindLabel(slip.kind), formatTime(slip.start)].filter(Boolean).join(" · ");
-    const link = node("a", "opponent-slip-link");
-    link.href = addressFor("slips", opponent.team, null, { kind: slip.kind, gameId: slip.game_id, start: slip.start });
-    link.append(
-      node("strong", "", event),
-      node("span", "", slip.text || "Review this slip."),
-      node("span", "opponent-watch-action", slip.frames?.length ? "Has replay" : "No replay in demo"),
-    );
-    elements.opponentSlips.append(link);
+    if (slip.frames?.length) {
+      const link = node("a", "opponent-slip-link");
+      link.href = addressFor("slips", opponent.team, null, { kind: slip.kind, gameId: slip.game_id, start: slip.start });
+      link.append(node("strong", "", event), node("span", "", slip.text || "Review this slip."), node("span", "opponent-watch-action", "Watch replay"));
+      elements.opponentSlips.append(link);
+    } else {
+      const item = node("div", "opponent-slip-link opponent-no-replay");
+      item.append(node("strong", "", event), node("span", "", slip.text || "Review this slip."), node("span", "opponent-watch-action", "No replay in demo"));
+      elements.opponentSlips.append(item);
+    }
   }
 }
 
@@ -847,15 +883,22 @@ function detailsFor(slip) {
   return `From ${describe(slip.lead_before)} to ${describe(slip.lead_after)}. Lost ${number(slip.lost, 0)} gold in 90 seconds.`;
 }
 
+function episodeDetails(episode) {
+  const group = episode.group === "second" ? "A second one dies" : episode.group === "traded" ? "You trade one back" : "Nobody else dies";
+  const outcome = episode.outcome === "opponent" ? "They take Baron" : episode.outcome === "leader" ? "You take Baron" : "No Baron take";
+  return `${group}. ${outcome}.`;
+}
+
 function renderSlipList(selectDefault = false) {
+  const oneDownView = state.kindFilter === "one-down";
   const baronView = state.kindFilter === "baron-down";
-  const slips = baronView
-    ? state.detail?.baron_film || []
-    : state.detail?.slips || [];
-  const filterKind = baronView ? "all" : state.kindFilter;
+  const slips = oneDownView
+    ? state.detail?.episodes || []
+    : baronView ? state.detail?.baron_film || [] : state.detail?.slips || [];
+  const filterKind = baronView || oneDownView ? "all" : state.kindFilter;
   const filtered = filterSlips(slips, filterKind, elements.lostFilter.checked)
     .filter((slip) => !elements.hasReplayFilter.checked || slip.frames?.length);
-  const visible = baronView ? replayFirstSlips(filtered) : recentFirstSlips(filtered);
+  const visible = baronView || oneDownView ? replayFirstSlips(filtered) : recentFirstSlips(filtered);
   const displayed = visible.slice(0, state.listLimit);
   if (selectDefault || !displayed.includes(state.selectedSlip)) {
     const previousSlip = state.selectedSlip;
@@ -863,12 +906,13 @@ function renderSlipList(selectDefault = false) {
     state.currentTime = Number(state.selectedSlip?.frames?.[0]?.t) || 0;
     if (previousSlip !== state.selectedSlip) pause();
   }
-  const itemName = baronView ? "Barons" : "slips";
+  const itemName = oneDownView ? "episodes" : baronView ? "Barons" : "slips";
   elements.count.textContent = `${number(Math.min(state.listLimit, visible.length), 0)} of ${number(slips.length, 0)} ${itemName}`;
   elements.list.replaceChildren();
   if (!visible.length) {
-    elements.list.append(node("p", "no-slips", baronView
-      ? slips.length ? "No Barons match these filters." : "No Baron film was found for this team."
+    elements.list.append(node("p", "no-slips", oneDownView
+      ? slips.length ? "No episodes match these filters." : "No one-down episodes were found for this team."
+      : baronView ? slips.length ? "No Barons match these filters." : "No Baron film was found for this team."
       : slips.length ? "No slips match these filters." : "No slips were found for this team."));
   } else {
     for (const slip of displayed) {
@@ -876,7 +920,7 @@ function renderSlipList(selectDefault = false) {
       button.type = "button";
       button.setAttribute("aria-pressed", String(slip === state.selectedSlip));
       const heading = node("div", "slip-entry-title");
-      heading.append(node("strong", "", `${formatTime(slip.start)} vs ${slip.opponent}`));
+      heading.append(node("strong", "", `${formatTime(slip.start)} vs ${slip.opponent_name || slip.opponent || "opponent"}`));
       if (slip.frames?.length) heading.append(node("span", "replay-badge", "Has replay"));
       heading.append(node("span", "", slip.won ? "Won" : "Lost"));
       const gameNumber = slip.game === null || slip.game === undefined ? "?" : number(slip.game, 0);
@@ -885,13 +929,15 @@ function renderSlipList(selectDefault = false) {
       button.append(
         heading,
         node("p", "slip-meta", metadata.join(" · ")),
-        node("p", "", slip.text || "Lead dropped by 1,500 gold or more."),
+        node("p", "", slip.text || (oneDownView ? episodeDetails(slip) : "Lead dropped by 1,500 gold or more.")),
       );
       button.addEventListener("click", () => {
         state.selectedSlip = slip;
         state.currentTime = Number(slip.frames?.[0]?.t) || 0;
         pause();
         renderSlipList();
+        elements.replayTitle.focus();
+        elements.replayTitle.scrollIntoView?.({ behavior: "smooth", block: "start" });
       });
       elements.list.append(button);
     }
@@ -979,14 +1025,15 @@ function renderPlayers(frame, slip) {
     const point = points[index];
     const group = svgElement("g", { "aria-label": `${player.name || player.champion || "Player"}${position.alive === false ? ", dead" : ""}` });
     const studied = String(player.team) === studiedTeam;
+    const perspective = studied ? "studied" : "opponent";
     if (position.alive === false) {
       group.append(
-        svgElement("line", { x1: point.x - 8, y1: point.y - 8, x2: point.x + 8, y2: point.y + 8, class: `player-dead${studied ? " studied" : ""}` }),
-        svgElement("line", { x1: point.x + 8, y1: point.y - 8, x2: point.x - 8, y2: point.y + 8, class: `player-dead${studied ? " studied" : ""}` }),
+        svgElement("line", { x1: point.x - 8, y1: point.y - 8, x2: point.x + 8, y2: point.y + 8, class: `player-dead player-${perspective}` }),
+        svgElement("line", { x1: point.x + 8, y1: point.y - 8, x2: point.x - 8, y2: point.y + 8, class: `player-dead player-${perspective}` }),
       );
     } else {
-      const classes = `player-shape player-${player.side === "blue" ? "blue" : "red"}${studied ? " studied" : ""}`;
-      const shape = player.side === "blue"
+      const classes = `player-shape player-${perspective}`;
+      const shape = studied
         ? svgElement("circle", { cx: point.x, cy: point.y, r: 22, class: classes })
         : svgElement("polygon", { points: `${point.x},${point.y - 26} ${point.x + 26},${point.y} ${point.x},${point.y + 26} ${point.x - 26},${point.y}`, class: classes });
       const markerInitials = svgElement("text", { x: point.x, y: point.y, class: "player-initials" });
@@ -1052,6 +1099,34 @@ function eventCaption(frame, slip) {
   return `${prefix} · ${eventText}`;
 }
 
+function renderReplayMarkers(slip, frames) {
+  elements.sliderMarkers.replaceChildren();
+  elements.leadMarkers.replaceChildren();
+  if (!frames.length) return;
+  const first = frames[0].t;
+  const last = frames.at(-1).t;
+  const duration = Math.max(1, last - first);
+  for (const marker of replayMarkers(slip)) {
+    if (marker.at < first || marker.at > last) continue;
+    const fraction = Math.max(0, Math.min(1, (marker.at - first) / duration));
+    const sliderMark = node("span", "replay-slider-marker", marker.label);
+    sliderMark.style.left = `${fraction * 100}%`;
+    elements.sliderMarkers.append(sliderMark);
+    const x = 20 + fraction * 600;
+    elements.leadMarkers.append(
+      svgElement("line", { x1: x, y1: 15, x2: x, y2: 58, class: "lead-event-marker" }),
+    );
+    const label = svgElement("text", {
+      x,
+      y: 67,
+      "text-anchor": fraction < 0.1 ? "start" : fraction > 0.9 ? "end" : "middle",
+      class: "lead-event-label",
+    });
+    label.textContent = marker.label;
+    elements.leadMarkers.append(label);
+  }
+}
+
 function renderGoldLine(slip, frames) {
   const values = frames.map((frame) => leadAtFrame(frame, slip));
   const known = values.filter((value) => value !== null);
@@ -1093,6 +1168,7 @@ function renderFrame() {
   if (!slip || !frames.length) return;
   state.currentTime = Math.max(frames[0].t, Math.min(state.currentTime, frames.at(-1).t));
   const frame = interpolateReplayFrame(frames, state.currentTime);
+  renderReplayMarkers(slip, frames);
   renderTowers(frame, slip);
   renderPlayers(frame, slip);
   renderGoldLine(slip, frames);
@@ -1143,10 +1219,11 @@ function renderReplay() {
   elements.chartWrap.hidden = false;
   elements.controls.hidden = false;
   const teams = Object.values(gameContext(slip).teams || {});
-  const blue = teams.find((team) => team.side === "blue");
-  const red = teams.find((team) => team.side === "red");
-  elements.blueTeamLabel.textContent = `${blue?.name || "Blue team"} (blue)`;
-  elements.redTeamLabel.textContent = `${red?.name || "Red team"} (red)`;
+  const teamId = String(state.detail.team);
+  const picked = gameContext(slip).teams?.[teamId];
+  const opponent = teams.find((team) => team !== picked);
+  elements.blueTeamLabel.textContent = `${picked?.name || "Picked team"} (green circles)`;
+  elements.redTeamLabel.textContent = `${opponent?.name || "Opponent"} (red diamonds)`;
   renderFrame();
 }
 
@@ -1192,7 +1269,7 @@ function setSpeed(speed) {
 }
 
 function installControls() {
-  $("#practice-print").addEventListener("click", () => window.print());
+  $("#practice-print").addEventListener("click", () => printWithFallback(window, elements.practicePrintNote));
   elements.play.addEventListener("click", () => state.timer === null ? play() : pause());
   elements.slider.addEventListener("input", () => {
     pause();
