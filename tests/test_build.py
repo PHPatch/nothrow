@@ -577,6 +577,19 @@ def test_film_and_opponent_copy_replay_layout_and_print_rules_match_the_review()
     assert ".practice-episode-groups { grid-template-columns: repeat(3" in css
 
 
+def test_lessons_episode_panels_and_next_opponent_cases_match_the_review():
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+
+    assert ".lesson-episode-picture .baron-headcount-number { font-size: clamp(42px" in css
+    assert ".lesson-baron-picture .baron-headcount-number { font-size: clamp(24px" in css
+    assert "episodeTakeLine(item, otherTeam, otherLabel)" in app
+    assert 'node("h3", "opponent-slip-heading", "One down, Baron up")' in app
+    assert "${episode.date || \"Date not recorded\"} · Game ${gameNumber} vs ${matchOpponent}" in app
+    assert "sliderMark.style.left = `${marker.labelCenter}px`" in app
+    assert "episodeDetails," in app
+
+
 def test_replay_controls_support_smooth_speeds_and_single_native_space_toggle():
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")

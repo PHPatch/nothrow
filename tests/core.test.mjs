@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import {
   addressFor,
@@ -7,9 +10,11 @@ import {
   episodeFilmAction,
   episodeOpponentSentence,
   episodeOutcomeLines,
+  episodeTakeLine,
   defaultTeam,
   displayTeamName,
   describeMapPlayers,
+  episodeDetails,
   filterSlips,
   formatNumber,
   formatRate,
@@ -44,6 +49,9 @@ import {
   visibleTowerIds,
 } from "../web/core.js";
 
+const root = fileURLToPath(new URL("..", import.meta.url));
+const eslintEntry = `${root}/node_modules/eslint/bin/eslint.js`;
+
 test("formats replay time as minutes and zero-padded seconds", () => {
   assert.equal(formatTime(0), "0:00");
   assert.equal(formatTime(545), "9:05");
@@ -76,6 +84,42 @@ test("episode outcome lines keep small team samples as counts and show league pe
     "They took Baron: 3 of 10 (all teams 82 of 209, 39%)",
     "You took it: 1 of 10 (all teams 15 of 209, 7%).",
   ]);
+});
+
+test("one-down replay marker builder handles all three episode groups", () => {
+  const sampleEpisodes = [
+    { group: "second", markers: { first_death: 100, second_death_or_trade: 108, baron_take: 141 } },
+    { group: "traded", markers: { first_death: 200, second_death_or_trade: 211, baron_take: 245 } },
+    { group: "alone", markers: { first_death: 300, second_death_or_trade: null, baron_take: null } },
+  ];
+
+  assert.deepEqual(sampleEpisodes.map(replayMarkers), [
+    [
+      { at: 100, label: "1st death" },
+      { at: 108, label: "2nd death" },
+      { at: 141, label: "Baron" },
+    ],
+    [
+      { at: 200, label: "1st death" },
+      { at: 211, label: "trade" },
+      { at: 245, label: "Baron" },
+    ],
+    [{ at: 300, label: "1st death" }],
+  ]);
+});
+
+test("one-down episode details describe only the facts that define each group", () => {
+  assert.deepEqual(["second", "traded", "alone"].map((group) => episodeDetails({ group })), [
+    "A second player died within 20 seconds.",
+    "An opponent also died within 20 seconds.",
+    "No other player died within 20 seconds.",
+  ]);
+});
+
+test("episode panels show the complementary Baron take with its matching count", () => {
+  assert.equal(episodeTakeLine({ episodes: 209, leader_takes: 15 }, "leader", "You take it"), "You take it 7% (15 of 209).");
+  assert.equal(episodeTakeLine({ episodes: 217, leader_takes: 17 }, "leader", "You take it"), "You take it 8% (17 of 217).");
+  assert.equal(episodeTakeLine({ episodes: 109, opponent_takes: 3 }, "opponent", "They take it"), "They take it 3% (3 of 109).");
 });
 
 test("film choice reserves room for a recent traded Baron answer after up to three second deaths", () => {
@@ -121,6 +165,16 @@ test("crowded replay markers move to separate label rows and retain the first-de
   assert.deepEqual(layout.map(({ label, row }) => [label, row]), [
     ["1st death", 0], ["2nd death", 1], ["Baron", 2],
   ]);
+});
+
+test("long replay labels stay within the slider at either edge", () => {
+  const layout = replayMarkerLayout([
+    { at: 0, label: "Slip · lost 5,175 gold" },
+    { at: 100, label: "Baron" },
+  ], 0, 100, 120);
+
+  assert.ok(layout[0].labelCenter >= layout[0].labelWidth / 2);
+  assert.ok(layout[1].labelCenter + layout[1].labelWidth / 2 <= 120);
 });
 
 test("led-loss proof wording follows whether the middle 95% includes zero", () => {
@@ -496,4 +550,22 @@ test("slip kinds use coach-facing labels instead of internal category names", ()
   assert.equal(slipKindLabel("caught"), "Caught, nothing else lost");
   assert.equal(slipKindLabel("map"), "Lost map ground");
   assert.equal(slipKindLabel("baron-down"), "Baron, a player down");
+});
+
+test("eslint no-undef checks every web JavaScript file", {
+  skip: existsSync(eslintEntry) ? false : "eslint is not installed; run npm install to enable this check",
+}, () => {
+  const files = readdirSync(`${root}/web`)
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => `${root}/web/${name}`);
+  const result = spawnSync(process.execPath, [
+    eslintEntry,
+    "--no-eslintrc",
+    "--env", "browser,es2022",
+    "--parser-options", '{"ecmaVersion":"latest","sourceType":"module"}',
+    "--rule", "no-undef:error",
+    ...files,
+  ], { cwd: root, encoding: "utf8" });
+
+  assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
 });

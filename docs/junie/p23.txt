@@ -1,0 +1,8 @@
+Checked in a real browser on the real matches. Fix, tests first.
+
+1. BROKEN: the main button "Watch" on Lessons fails with "Could not load team data. episodeDetails is not defined". All "One down, Baron up" replays are broken. The tests passed because nothing runs app.js. Repair it, and add a check that catches this kind of fault for good: a test that runs eslint's no-undef on web/*.js (package.json with eslint as a dev dependency, node_modules ignored by git; the test is skipped with a clear message when eslint isn't installed), and a node test that calls the function which builds a one-down replay with sample data for the three groups.
+2. The panels are the wrong way round: the first three (second death) must be the big ones, "At any moment: count heads" the small ones.
+3. The first two panels still have empty space: add "You take it 7% (15 of 209)." and "You take it 8% (17 of 217)." from the data, where the third has "They take it 3% (3 of 109).".
+4. Next opponent: put the small heading "One down, Baron up" above the first cases, and the match opponent in each bold line, as below it: "2025-09-13 · Game 2 vs KT Rolster".
+5. The slider tick text "Slip · lost 5,175 gold" is cut at the left edge on phones: keep labels inside the slider's width.
+Add step 23 to docs/junie/README.md, saying honestly that step 21 broke the main button and a browser check found it. Run all tests and eslint, rebuild the sample, don't commit.

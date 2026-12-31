@@ -2,9 +2,11 @@ import {
   addressFor,
   aliveHeadcountCaption,
   assignPlayerInitials,
+  episodeDetails,
   episodeFilmAction,
   episodeOpponentSentence,
   episodeOutcomeLines,
+  episodeTakeLine,
   displayTeamName,
   describeMapPlayers,
   filterSlips,
@@ -445,10 +447,9 @@ function renderEpisodePicture(groups) {
       node("span", "baron-headcount-meaning", panel.meaning),
       node("p", "baron-headcount-detail", `${number(takes, 0)} of ${number(episodes, 0)}`),
     );
-    if (panel.key === "traded") {
-      const opponentTakes = Number(item.opponent_takes) || 0;
-      card.append(node("p", "baron-headcount-detail", `They take it ${rateText(episodes ? opponentTakes / episodes : 0)} (${number(opponentTakes, 0)} of ${number(episodes, 0)}).`));
-    }
+    const otherTeam = panel.result === "leader" ? "opponent" : "leader";
+    const otherLabel = panel.result === "leader" ? "They take it" : "You take it";
+    card.append(node("p", "baron-headcount-detail", episodeTakeLine(item, otherTeam, otherLabel)));
     elements.lessonEpisodePicture.append(card);
   }
 }
@@ -846,9 +847,11 @@ async function renderOpponent() {
   if (!isLatestRequest(request, state.opponentRequest) || String(state.opponentId) !== String(opponent.team)) return;
   const episodes = replayFirstSlips(detail.episodes || []).slice(0, 3);
   if (episodes.length) {
+    elements.opponentSlips.append(node("h3", "opponent-slip-heading", "One down, Baron up"));
     for (const episode of episodes) {
       const gameNumber = episode.game === null || episode.game === undefined ? "?" : number(episode.game, 0);
-      const label = `${episode.date || "Date not recorded"} · Game ${gameNumber}`;
+      const matchOpponent = publicTeamName(episode.opponent, episode.opponent_name, "the other team");
+      const label = `${episode.date || "Date not recorded"} · Game ${gameNumber} vs ${matchOpponent}`;
       const sentence = episodeOpponentSentence({
         ...episode,
         team_name: publicTeamName(episode.team, episode.team_name, opponent.name),
@@ -1132,10 +1135,10 @@ function renderReplayMarkers(slip, frames) {
   for (const marker of markerLayout) {
     const fraction = Math.max(0, Math.min(1, (marker.at - first) / duration));
     const sliderMark = node("span", "replay-slider-marker", marker.label);
-    sliderMark.style.left = `${fraction * 100}%`;
+    sliderMark.style.left = `${marker.labelCenter}px`;
     sliderMark.style.top = `${marker.row * 11}px`;
     sliderMark.style.setProperty("--marker-line-height", `${Math.max(3, markerSpace - marker.row * 11 - 11)}px`);
-    sliderMark.style.transform = fraction < 0.08 ? "translateX(0)" : fraction > 0.92 ? "translateX(-100%)" : "translateX(-50%)";
+    sliderMark.style.transform = "translateX(-50%)";
     elements.sliderMarkers.append(sliderMark);
     const x = 20 + fraction * 600;
     elements.leadMarkers.append(

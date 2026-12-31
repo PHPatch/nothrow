@@ -4,3 +4,4 @@ web/data/
 *.jsonl
 .venv/
 __pycache__/
+node_modules/

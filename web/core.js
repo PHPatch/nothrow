@@ -45,6 +45,22 @@ export function episodeOutcomeLines(own, all) {
   ];
 }
 
+export function episodeDetails(episode) {
+  const details = {
+    second: "A second player died within 20 seconds.",
+    traded: "An opponent also died within 20 seconds.",
+    alone: "No other player died within 20 seconds.",
+  };
+  return details[episode?.group] || "Episode details are unavailable.";
+}
+
+export function episodeTakeLine(item, team, label) {
+  const episodes = Number(item?.episodes) || 0;
+  const takes = Number(item?.[`${team}_takes`]) || 0;
+  const rate = episodes ? Math.round(takes / episodes * 100) : 0;
+  return `${label} ${rate}% (${formatNumber(takes)} of ${formatNumber(episodes)}).`;
+}
+
 export function prioritizedEpisodeReplays(episodes, limit = 4) {
   const available = (episodes || []).filter((episode) => episode.frames?.length);
   const recent = (items) => recentFirstSlips(items);
@@ -88,13 +104,13 @@ export function replayMarkerLayout(markers, first, last, width) {
   return (markers || []).map((marker) => {
     const fraction = Math.max(0, Math.min(1, (Number(marker.at) - Number(first)) / duration));
     const center = fraction * track;
-    const labelWidth = Math.max(34, String(marker.label || "").length * 5.5 + 8);
-    const labelCenter = fraction < 0.08 ? labelWidth / 2 : fraction > 0.92 ? track - labelWidth / 2 : center;
+    const labelWidth = Math.min(track, Math.max(34, String(marker.label || "").length * 5.5 + 8));
+    const labelCenter = Math.max(labelWidth / 2, Math.min(track - labelWidth / 2, center));
     const start = labelCenter - labelWidth / 2;
     let row = laneEnds.findIndex((end) => start >= end + 4);
     if (row < 0) row = laneEnds.length;
     laneEnds[row] = labelCenter + labelWidth / 2;
-    return { ...marker, fraction, row };
+    return { ...marker, fraction, labelWidth, labelCenter, row };
   });
 }
 
