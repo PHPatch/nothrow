@@ -87,6 +87,61 @@ export function separatePoints(points, minimumDistance = 48) {
   });
 }
 
+export function assignPlayerInitials(players) {
+  const used = new Set();
+  const assigned = {};
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for (const [playerId, player] of Object.entries(players || {})) {
+    const letters = String(player.champion || player.name || "?").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const first = letters[0] || "?";
+    const candidates = [...letters.slice(1)].map((letter) => `${first}${letter}`);
+    candidates.push(...alphabet.split("").map((letter) => `${first}${letter}`));
+    assigned[playerId] = candidates.find((candidate) => !used.has(candidate)) || `${first}?`;
+    used.add(assigned[playerId]);
+  }
+  return assigned;
+}
+
+export function lessonKindsByLossShare(outcomes = {}) {
+  return PRACTICE_KINDS.map((kind, order) => {
+    const item = outcomes[kind] || {};
+    const games = Number(item.games) || 0;
+    const lost = Number(item.games_lost) || 0;
+    return { kind, share: games ? lost / games : 0, order };
+  }).sort((left, right) => right.share - left.share || left.order - right.order)
+    .map((item) => item.kind);
+}
+
+export function practiceLeagueSentence(kind, outcomes = {}) {
+  const phrases = {
+    fight: "a lost fight",
+    "caught-objective": "a catch just before an objective",
+    caught: "a catch somewhere else",
+    objective: "an objective loss",
+    map: "lost map ground",
+  };
+  const item = outcomes[kind] || {};
+  const games = Number(item.games) || 0;
+  if (!games) return "There are no league-wide results for this kind yet.";
+  const share = Math.round((Number(item.games_lost) || 0) / games * 100);
+  return `League-wide, teams went on to lose ${share}% of games with ${phrases[kind] || "this kind of slip"}.`;
+}
+
+export function recentOpponent(opponents, recentMatches) {
+  const available = opponents || [];
+  const matches = [...(recentMatches || [])].sort((left, right) =>
+    String(right.date || "").localeCompare(String(left.date || ""))
+      || (Number(right.game) || 0) - (Number(left.game) || 0)
+      || (Number(right.start) || 0) - (Number(left.start) || 0));
+  for (const match of matches) {
+    const name = String(match.opponent || "").trim().toLocaleLowerCase();
+    if (!name) continue;
+    const opponent = available.find((team) => String(team.name || "").trim().toLocaleLowerCase() === name);
+    if (opponent) return opponent;
+  }
+  return available[0] || null;
+}
+
 export function practiceRecommendation(slips, kindOutcomes = {}) {
   const allSlips = slips || [];
   const totals = new Map();
@@ -200,7 +255,7 @@ export function resolveAddress(hash, teams, currentTeamId = null) {
   if (!team) return { page: route.page, team: null, opponent: null, canonical: "#lessons" };
 
   const opponents = available.filter((row) => String(row.team) !== String(team.team));
-  const opponent = route.page === "opponent"
+  const opponent = route.page === "opponent" && route.opponent
     ? opponents.find((row) => String(row.team) === String(route.opponent)) || opponents[0] || null
     : null;
   return {
@@ -279,11 +334,11 @@ export function describeMapPlayers(frame, players = {}, teams = {}, studiedTeam 
 
 export function slipKindLabel(kind) {
   const labels = {
-    fight: "Fight",
-    "caught-objective": "Caught before an objective",
-    caught: "Caught out",
-    objective: "Objective loss",
-    map: "Map pressure",
+    fight: "Lost a fight",
+    "caught-objective": "Caught just before an objective",
+    objective: "Gave up an objective",
+    caught: "Caught somewhere else",
+    map: "Lost map ground",
   };
   return labels[kind] || String(kind || "unknown").replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }

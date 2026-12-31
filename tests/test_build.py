@@ -78,8 +78,8 @@ def test_lesson_headline_uses_significant_two_proportion_comparison():
 
     assert headline["special"] is True
     assert headline["p"] < 0.05
-    assert "teams went on to lose 45% of those games (45 of 100)" in headline["text"]
-    assert "after a catch elsewhere, 28% (28 of 100)" in headline["text"]
+    assert "Caught just before an objective: teams went on to lose 45% of those games (45 of 100)" in headline["text"]
+    assert "caught somewhere else, 28% (28 of 100)" in headline["text"]
 
 
 def test_lesson_headline_falls_back_to_highest_share_when_difference_is_not_significant():
@@ -95,7 +95,7 @@ def test_lesson_headline_falls_back_to_highest_share_when_difference_is_not_sign
 
     assert headline["special"] is False
     assert headline["kind"] == "caught"
-    assert "Caught elsewhere" in headline["text"]
+    assert "Caught somewhere else" in headline["text"]
     assert headline["p"] >= 0.05
 
 
@@ -256,18 +256,45 @@ def test_team_slip_data_preserves_series_event_and_stage(tmp_path):
     assert any(slip["event"] == "LCS" and slip["stage"] == "Playoffs" for slip in slips)
 
 
-def test_wide_replay_stays_sticky_and_slip_list_is_bounded_and_mobile_safe():
+def test_wide_replay_uses_normal_flow_and_keeps_controls_reachable():
     css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
 
     assert "listLimit: 10" in app
     assert '"Show more"' in app
-    assert "position: sticky" in css
+    assert "position: sticky" not in css
+    assert ".replay-stage { overflow: hidden" not in css
+    assert ".slip-list { max-height:" not in css
+    assert "overflow-y: auto" not in css
+    assert "height: min(460px, calc(100vh - 460px))" in css
+    map_end = html.index("</svg>", html.index('id="game-map"'))
+    controls = html.index('id="replay-controls"')
+    gold_line = html.index('id="lead-chart-wrap"')
+    assert map_end < controls < gold_line
+    assert 'id="map-player-list"' in html
     assert "overflow-x: clip" in css
     assert "Hold the Lead</p>" not in html
     assert "Watch the moment" not in html
     assert "Lead-loss moments" not in html
+
+
+def test_practice_replay_links_print_button_and_shared_favicon_are_present():
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    assert 'id="practice-print"' in html
+    assert 'id="practice-league-summary"' in html
+    assert '$("#practice-print")' in app and "window.print()" in app
+    assert "practiceLeagueSentence(recommendation.kind" in app
+    assert "replayLink.href = addressFor(\"slips\"" in app
+    assert "We could not show that a team's slip rate carries over." in app
+    assert "Teams that lost more leads early also lost more later." in app
+    assert "document.title = `${state.team.name} ${browserPageNames[state.page]} - Hold the Lead`" in app
+    assert 'node("span", "opponent-watch-action", "Watch replay")' in app
+    assert "data:image/svg+xml," in html
+    assert ".practice-print-button { display: none !important; }" in css
 
 
 def test_core_javascript_node_tests():

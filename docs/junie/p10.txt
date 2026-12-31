@@ -1,0 +1,12 @@
+We looked at every page with the real matches at 1440 x 900 and 360 px. Fix these, tests first where possible.
+
+1. Slips page, most important: the replay panel is cut off below the gold line, so Play, the speed buttons and the time slider can't be seen or reached at 1440 px. At 1440 x 900 the map, the gold line, Play and the slider must all be visible together without scrolling inside a box: put the Play button, slider and speeds directly under the map, make the map smaller to fit the window height (about 460 px there), and never hide overflow on that panel. The slip list may scroll with the page; don't clip its last row.
+2. Under the map list the ten players in two short columns: initials, champion, player name. Two champions with the same first two letters must get different initials. Show who is dead with a cross and gray text. While playing, show the newest event as a large caption above the map.
+3. When a slip is opened from a link, choose that slip and start at the beginning, ready to play.
+4. Practice page: add a "Print this page" button. Each example is a link that opens its replay. Under the headline add the league line for that kind: "League-wide, teams went on to lose 49% of games with a lost fight."
+5. Next opponent: make the three rows look like links ("Watch replay"), and add the opponent they played against. Start with an opponent from the picked team's own recent matches, not the first in the list.
+6. Proof page: when a test finds nothing, never say "No". Say "We could not show it". So the headline becomes "We could not show that a team's slip rate carries over." and "Teams that lost more leads early also lost more later, but most of that is team strength." Put a space before "Correlation". The vertical axis label overlaps the text above it; shorten both axis labels and end the second chart's axes just above the largest value.
+7. Lessons page: sort the kinds by share of games lost, highest first. Names in plain words: "Lost a fight", "Caught just before an objective", "Gave up an objective", "Caught somewhere else", "Lost map ground". Put the biggest number of each row in large type. Remove the empty space to the right on wide screens.
+8. A shared page title in the browser tab: "Cloud9 Kia slips - Hold the Lead" and so on.
+9. A small inline SVG icon for the tab, our own design.
+Run all tests and rebuild the sample. Then start the server on the sample, and check with a script that each page's files load. Don't commit.

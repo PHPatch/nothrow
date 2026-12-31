@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   addressFor,
+  assignPlayerInitials,
   defaultTeam,
   describeMapPlayers,
   filterSlips,
@@ -11,12 +12,15 @@ import {
   isLatestRequest,
   isReplayShortcutTarget,
   ledGameBuckets,
+  lessonKindsByLossShare,
   linePath,
   mapPoint,
   opponentSentence,
   parseAddress,
   periodRate,
+  practiceLeagueSentence,
   practiceRecommendation,
+  recentOpponent,
   replayCaption,
   resolveAddress,
   slipKindLabel,
@@ -160,6 +164,39 @@ test("practice still chooses a kind from fewer than five slips", () => {
   ]);
 });
 
+test("player initials stay distinct when champion names share their first two letters", () => {
+  assert.deepEqual(assignPlayerInitials({
+    one: { champion: "Kaisa" },
+    two: { champion: "Kalista" },
+  }), { one: "KA", two: "KL" });
+});
+
+test("lesson kinds sort by the share of their games lost", () => {
+  assert.deepEqual(lessonKindsByLossShare({
+    fight: { games: 100, games_lost: 49 },
+    "caught-objective": { games: 100, games_lost: 45 },
+    objective: { games: 100, games_lost: 38 },
+    caught: { games: 100, games_lost: 28 },
+    map: { games: 100, games_lost: 12 },
+  }), ["fight", "caught-objective", "objective", "caught", "map"]);
+});
+
+test("practice league copy reports the selected kind's league-wide loss share", () => {
+  assert.equal(
+    practiceLeagueSentence("fight", { fight: { games: 100, games_lost: 49 } }),
+    "League-wide, teams went on to lose 49% of games with a lost fight.",
+  );
+});
+
+test("the default opponent comes from the picked team's most recent matches", () => {
+  const first = { team: "first", name: "First opponent" };
+  const recent = { team: "recent", name: "Recent opponent" };
+  assert.equal(recentOpponent([first, recent], [
+    { opponent: "Recent opponent", date: "2026-03-03" },
+    { opponent: "First opponent", date: "2026-03-02" },
+  ]), recent);
+});
+
 test("slip period boundaries put exactly 20:00 in the 20-25 minute period", () => {
   assert.equal(slipPeriodIndex(719), -1);
   assert.equal(slipPeriodIndex(720), 0);
@@ -217,6 +254,19 @@ test("unknown route teams and opponents resolve to available ids and a canonical
   });
 });
 
+test("an opponent route without an opponent leaves the choice to recent-match data", () => {
+  const teams = [{ team: "blue", name: "Blue" }, { team: "red", name: "Red" }];
+  assert.deepEqual(resolveAddress("#opponent/blue", teams), {
+    page: "opponent",
+    team: teams[0],
+    opponent: null,
+    kind: null,
+    gameId: null,
+    start: null,
+    canonical: "#opponent/blue",
+  });
+});
+
 test("replay shortcuts leave native interactive controls to the browser", () => {
   assert.equal(isReplayShortcutTarget({ tagName: "BUTTON", closest: () => null }), false);
   assert.equal(isReplayShortcutTarget({ tagName: "SPAN", closest: () => ({ tagName: "BUTTON" }) }), false);
@@ -259,8 +309,9 @@ test("map player descriptions expose names, teams, and alive state as text", () 
 });
 
 test("slip kinds use coach-facing labels instead of internal category names", () => {
-  assert.equal(slipKindLabel("caught-objective"), "Caught before an objective");
-  assert.equal(slipKindLabel("caught"), "Caught out");
-  assert.equal(slipKindLabel("objective"), "Objective loss");
-  assert.equal(slipKindLabel("map"), "Map pressure");
+  assert.equal(slipKindLabel("fight"), "Lost a fight");
+  assert.equal(slipKindLabel("caught-objective"), "Caught just before an objective");
+  assert.equal(slipKindLabel("objective"), "Gave up an objective");
+  assert.equal(slipKindLabel("caught"), "Caught somewhere else");
+  assert.equal(slipKindLabel("map"), "Lost map ground");
 });

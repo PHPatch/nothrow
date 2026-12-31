@@ -115,9 +115,9 @@ def _lesson_headline(kind_outcomes):
         and p_value < 0.05
     ):
         text = (
-            "After a catch before an objective, teams went on to lose "
+            "Caught just before an objective: teams went on to lose "
             f"{objective['loss_share']:.0%} of those games ({objective['games_lost']:,} of {objective['games']:,}); "
-            f"after a catch elsewhere, {caught['loss_share']:.0%} ({caught['games_lost']:,} of {caught['games']:,})."
+            f"caught somewhere else, {caught['loss_share']:.0%} ({caught['games_lost']:,} of {caught['games']:,})."
         )
         return {"special": True, "kind": "caught-objective", "p": p_value, "text": text}
 
@@ -130,11 +130,11 @@ def _lesson_headline(kind_outcomes):
         return {"special": False, "kind": None, "p": p_value, "text": "No slip kinds were recorded."}
     kind, outcome = max(available, key=lambda item: item[1]["loss_share"])
     label = {
-        "fight": "Lost fights",
-        "caught-objective": "Caught before an objective",
-        "caught": "Caught elsewhere",
+        "fight": "Lost a fight",
+        "caught-objective": "Caught just before an objective",
+        "caught": "Caught somewhere else",
         "objective": "Gave up an objective",
-        "map": "Map-only slips",
+        "map": "Lost map ground",
     }[kind]
     return {
         "special": False,
