@@ -9,6 +9,7 @@ import {
   formatNumber,
   formatRate,
   formatTime,
+  interpolateReplayFrame,
   isLatestRequest,
   isReplayShortcutTarget,
   ledGameBuckets,
@@ -20,6 +21,7 @@ import {
   periodRate,
   practiceLeagueSentence,
   practiceRecommendation,
+  recentFirstSlips,
   recentOpponent,
   replayCaption,
   resolveAddress,
@@ -93,6 +95,10 @@ test("filters by kind and games we lost without mutating the list", () => {
   assert.deepEqual(filterSlips(slips, "fight", true), [{ kind: "fight", won: false }]);
   assert.deepEqual(filterSlips(slips, "all", true), [slips[0]]);
   assert.deepEqual(filterSlips([], "fight"), []);
+  assert.deepEqual(filterSlips([
+    { kind: "fight", frames: [{ t: 1 }] },
+    { kind: "fight" },
+  ], "has-replay"), [{ kind: "fight", frames: [{ t: 1 }] }]);
   assert.equal(slips.length, 3);
 });
 
@@ -211,7 +217,26 @@ test("slip period boundaries put exactly 20:00 in the 20-25 minute period", () =
 test("opponent sentence reports led-game outcomes without a forecast", () => {
   const league = { led_lost: 330, games_led: 1920 };
   const sentence = opponentSentence({ name: "Gen.G Esports", led_lost: 5, games_led: 88 }, league);
-  assert.equal(sentence, "Gen.G Esports led 88 games and lost 5. League: 330 of 1,920.");
+  assert.equal(sentence, "Gen.G Esports led 88 games and lost 5. League: 330 of 1,920. How often a team slips did not carry over to later matches.");
+});
+
+test("opponent film is ordered newest first", () => {
+  const slips = [
+    { date: "2025-12-01", game: 2, start: 900 },
+    { date: "2026-01-02", game: 1, start: 800 },
+    { date: "2026-01-02", game: 2, start: 700 },
+  ];
+  assert.deepEqual(recentFirstSlips(slips).map((slip) => slip.start), [700, 800, 900]);
+});
+
+test("replay frame interpolation follows real time between recorded frames", () => {
+  const frame = interpolateReplayFrame([
+    { t: 10, players: { p: { x: 100, y: 200, alive: true } }, gold: { blue: 1000, red: 900 }, events: [] },
+    { t: 13, players: { p: { x: 400, y: 500, alive: false } }, gold: { blue: 1300, red: 900 }, events: [{ t: 13, kind: "kill" }] },
+  ], 11.5);
+  assert.deepEqual(frame.players.p, { x: 250, y: 350, alive: true });
+  assert.deepEqual(frame.gold, { blue: 1150, red: 900 });
+  assert.deepEqual(frame.events, []);
 });
 
 test("addresses preserve page, team, opponent, and encoded ids", () => {

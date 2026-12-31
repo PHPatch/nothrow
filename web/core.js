@@ -142,6 +142,41 @@ export function recentOpponent(opponents, recentMatches) {
   return available[0] || null;
 }
 
+export function recentFirstSlips(slips) {
+  return [...(slips || [])].sort((left, right) =>
+    String(right.date || "").localeCompare(String(left.date || ""))
+      || (Number(right.game) || 0) - (Number(left.game) || 0)
+      || (Number(right.start) || 0) - (Number(left.start) || 0));
+}
+
+export function interpolateReplayFrame(frames, time) {
+  const rows = frames || [];
+  if (!rows.length) return null;
+  const currentTime = Math.max(Number(rows[0].t) || 0, Math.min(Number(time) || 0, Number(rows.at(-1).t) || 0));
+  let leftIndex = 0;
+  while (leftIndex + 1 < rows.length && Number(rows[leftIndex + 1].t) <= currentTime) leftIndex += 1;
+  const left = rows[leftIndex];
+  const right = rows[Math.min(leftIndex + 1, rows.length - 1)];
+  const duration = Number(right.t) - Number(left.t);
+  const fraction = duration > 0 ? Math.max(0, Math.min(1, (currentTime - Number(left.t)) / duration)) : 0;
+  const players = {};
+  for (const [id, position] of Object.entries(left.players || {})) {
+    const next = right.players?.[id];
+    players[id] = {
+      ...position,
+      ...(Number.isFinite(position?.x) && Number.isFinite(next?.x) ? { x: position.x + (next.x - position.x) * fraction } : {}),
+      ...(Number.isFinite(position?.y) && Number.isFinite(next?.y) ? { y: position.y + (next.y - position.y) * fraction } : {}),
+    };
+  }
+  const gold = {};
+  for (const id of new Set([...Object.keys(left.gold || {}), ...Object.keys(right.gold || {})])) {
+    const value = left.gold?.[id];
+    const next = right.gold?.[id];
+    gold[id] = Number.isFinite(value) && Number.isFinite(next) ? value + (next - value) * fraction : value ?? next;
+  }
+  return { ...left, t: currentTime, players, gold };
+}
+
 export function practiceRecommendation(slips, kindOutcomes = {}) {
   const allSlips = slips || [];
   const totals = new Map();
@@ -202,7 +237,7 @@ export function opponentSentence(opponent, league) {
   const opponentLed = Number(opponent?.games_led) || 0;
   const leagueLost = Number(league?.led_lost) || 0;
   const leagueLed = Number(league?.games_led) || 0;
-  return `${name} led ${formatNumber(opponentLed)} ${opponentLed === 1 ? "game" : "games"} and lost ${formatNumber(opponentLost)}. League: ${formatNumber(leagueLost)} of ${formatNumber(leagueLed)}.`;
+  return `${name} led ${formatNumber(opponentLed)} ${opponentLed === 1 ? "game" : "games"} and lost ${formatNumber(opponentLost)}. League: ${formatNumber(leagueLost)} of ${formatNumber(leagueLed)}. How often a team slips did not carry over to later matches.`;
 }
 
 export function addressFor(page, teamId, opponentId = null, slip = null) {
@@ -363,7 +398,8 @@ export function summarySentence(team) {
 
 export function filterSlips(slips, kind = "all", lostGamesOnly = false) {
   return (slips || []).filter((slip) => {
-    if (kind !== "all" && slip.kind !== kind) return false;
+    if (kind === "has-replay" && !slip.frames?.length) return false;
+    if (kind !== "all" && kind !== "has-replay" && slip.kind !== kind) return false;
     if (lostGamesOnly && slip.won !== false) return false;
     return true;
   });

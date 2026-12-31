@@ -153,12 +153,13 @@ def find_slips(game, team):
 
 
 def lead_minutes(game, team):
-    """Return minutes spent at least 2,000 gold ahead after 12:00."""
+    """Return minutes spent at least 2,000 gold ahead while a slip can start."""
     length = game.get("length", 0)
-    if length <= LEAD_START:
+    risk_end = length - SLIP_WINDOW
+    if risk_end <= LEAD_START:
         return 0
 
-    changes = sorted({row[0] for row in game.get("gold", []) if LEAD_START < row[0] < length})
+    changes = sorted({row[0] for row in game.get("gold", []) if LEAD_START < row[0] < risk_end})
     elapsed = 0
     cursor = LEAD_START
     for change in changes:
@@ -166,7 +167,7 @@ def lead_minutes(game, team):
             elapsed += change - cursor
         cursor = change
     if lead_at(game, team, cursor) >= LEAD_THRESHOLD:
-        elapsed += length - cursor
+        elapsed += risk_end - cursor
     return elapsed / 60
 
 

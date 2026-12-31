@@ -5,7 +5,7 @@ For League of Legends coaches. It finds the moments when a team was ahead and le
 ## Words
 - **Lead**: how much more gold a team has earned than its opponent.
 - **Slip**: after minute 12, a team ahead by 2,000 gold or more loses at least 1,500 of that lead within 90 seconds.
-- **Lead time**: minutes a team spent 2,000 or more ahead after minute 12. Rates are slips per 10 minutes of lead time.
+- **At-risk lead time**: minutes a team spent 2,000 or more ahead after minute 12 and at least 90 seconds before game end. Rates are slips per 10 at-risk lead minutes.
 - **Baron moment**: every 30 seconds while Baron is up, from 25:00 in 2025 or 20:00 in 2026 and six minutes after each kill, with a 2,000-gold lead and at least 90 seconds left.
 
 ## Rules for every page

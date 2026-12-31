@@ -119,6 +119,12 @@ def test_lead_minutes_counts_threshold_time_and_never_leading_team_has_zero():
     assert lead_minutes(record, RED) == 0
 
 
+def test_lead_minutes_stops_when_a_slip_can_no_longer_start():
+    record = game([gold_at(720, 2500)], length=1000)
+
+    assert lead_minutes(record, BLUE) == 190 / 60
+
+
 def test_team_table_summarizes_invented_sample_by_team_and_kind(tmp_path):
     write_sample(tmp_path)
     games = [record for path in sorted(tmp_path.glob("*.jsonl")) for record in read_series(path)]

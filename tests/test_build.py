@@ -3,7 +3,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from holdlead.build import TEAM_FILE_LIMIT, _lead_slip_cells, _slip_text, build_data
+from holdlead.build import TEAM_FILE_LIMIT, _lead_slip_cells, _period_summary, _slip_text, build_data
 from holdlead.feed import read_series
 from holdlead.sample import write_sample
 from holdlead.slips import lead_at
@@ -23,7 +23,7 @@ def test_build_sample_index_and_replay_files(tmp_path):
     games = _sample_games(tmp_path)
     output = tmp_path / "web" / "sample"
 
-    index = build_data(games, output, minimum_games_led=5, replays=2, invented=True)
+    index = build_data(games, output, minimum_games_led=5, invented=True)
 
     assert index["invented"] is True
     assert index["league"]["team"] == "league"
@@ -60,8 +60,8 @@ def test_build_sample_index_and_replay_files(tmp_path):
             data["slips"], key=lambda slip: (slip["date"] or "", slip["game"] or 0, slip["start"]), reverse=True
         )
         replay_slips = [slip for slip in data["slips"] if "frames" in slip]
-        assert len(replay_slips) <= 2
-        assert len({slip["game_id"] for slip in replay_slips}) == len(replay_slips)
+        assert len(replay_slips) == min(10, len(data["slips"]))
+        assert {slip["kind"] for slip in replay_slips} == {slip["kind"] for slip in data["slips"]}
         for slip in data["slips"]:
             assert {"opponent", "date", "event", "game", "side", "start", "lead_before", "lead_after",
                     "lost", "kind", "deaths", "taken", "won", "text"} <= slip.keys()
@@ -72,8 +72,24 @@ def test_build_sample_index_and_replay_files(tmp_path):
             if "frames" in clip:
                 assert clip["frames"][0]["t"] == max(0, clip["taken_at"] - 75)
                 assert clip["frames"][-1]["t"] == clip["taken_at"] + 15
-                assert any(event["kind"] == "baron" for frame in clip["frames"] for event in frame["events"])
+                assert any(event["kind"] == "baron" for frame in clip["frames"] for event in frame.get("e", []))
         assert sum("frames" in clip for clip in data["baron_film"]) <= 3
+
+    assert index["seasons"] == sorted({int(game["date"][:4]) for game in games})
+
+
+def test_period_rate_uses_only_at_risk_lead_minutes():
+    record = {
+        "game_id": "risk-period",
+        "length": 1000,
+        "teams": {"blue": {"side": "blue"}, "red": {"side": "red"}},
+        "gold": [[720, 4000, 1000]],
+    }
+
+    summary = _period_summary([record], "blue")
+
+    assert summary[0]["lead_minutes"] == 190 / 60
+    assert summary[0]["rate"] == 0
 
 
 def test_lead_slip_cells_count_30_second_moments_and_unique_lost_games():
@@ -254,9 +270,25 @@ def test_film_session_replay_links_print_button_and_shared_favicon_are_present()
     assert "it is not a confidence interval" in app
     assert 'id="proof-rate-histogram"' in html and 'id="proof-fairness-histogram"' in html
     assert "document.title = `${state.team.name} ${browserPageNames[state.page]} - Hold the Lead`" in app
-    assert 'node("span", "opponent-watch-action", "Watch replay")' in app
+    assert 'slip.frames?.length ? "Has replay" : "No replay in demo"' in app
     assert "data:image/svg+xml," in html
     assert ".practice-print-button { display: none !important; }" in css
+
+
+def test_replay_controls_support_smooth_speeds_and_single_native_space_toggle():
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+
+    assert 'data-speed="1"' in html and 'data-speed="4"' in html and 'data-speed="8"' in html
+    assert "speed: 4" in app and "state.currentTime += (now - state.lastTick) / 1000 * state.speed" in app
+    assert 'if (event.target === elements.play) return;' in app
+    assert 'event.target.closest?.("#replay-controls")' in app
+    assert "interpolateReplayFrame(frames, state.currentTime)" in app
+    assert "No replay for this one in the demo. What happened:" in app
+    assert 'const defaultKind = state.detail?.slips?.some((slip) => slip.frames?.length) ? "has-replay" : "all";' in app
+    assert 'node("span", "replay-badge", "Has replay")' in app
+    assert 'height: 70px;' in css
 
 
 def test_core_javascript_node_tests():

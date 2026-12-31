@@ -1,0 +1,13 @@
+Fix these confirmed bugs, tests first where possible.
+1. A slip without a replay keeps showing the previous game's map, slider and roster under the new title. When the chosen slip has no frames, hide the map, slider, speeds, gold line, legend and roster, and show in their place: "No replay for this one in the demo. What happened:" with the facts.
+2. build.py stores replays for each team's six biggest drops only, so most kinds have none. Store ten per team: at least one of each kind the team has, plus the Baron film, then the biggest drops. In the list, mark slips that have a replay and put a "Has replay" filter first, on by default when it isn't empty.
+3. "1x" runs three times faster than the game. Make the speeds honest: 1x is real time, moving players smoothly between the 3-second frames; offer 1x, 4x and 8x, start at 4x.
+4. After clicking Play with the mouse, arrow keys and number keys do nothing. They must work while focus is on the replay's own controls; Space on the Play button must still toggle once, not twice. New keys: 1, 4, 8.
+5. The line "League-wide, 2025 and 2026" is fixed text and shows on the invented sample too. Build it from the data.
+6. Rates divide by all lead minutes, but a slip can't start in the last 90 seconds of a game. Divide by minutes at risk only, everywhere, and say so in README.
+7. Next opponent: show the newest season first, name the kind and whether there is a replay, and add the sentence "How often a team slips did not carry over to later matches."
+8. Name the teams in the replay key: "Cloud9 Kia (blue)", "LYON (red)". Make the gold line as wide as the map and 70 px tall, with the numbers at its start and end.
+9. Proof page: title "What held up, and what didn't". Say the p values are one-sided. Move "A practical check" under the team-strength check and explain it is mostly team strength. State the head-count lesson first as "Held up", with its range and both seasons.
+10. Add `.junie/guidelines.md` from the rules in PLAN.md and how we work here: tests first, invented data only, plain words, never claim more than the data shows, look for hindsight.
+11. Add `docs/junie/README.md`: a table of the 13 steps: what was asked (link to the prompt), and what was wrong in it and how it was found. Use `git log` and the prompts; don't make anything up. Steps 7, 8, 10, 12 and 13 describe the faults found in earlier steps.
+Run all tests, rebuild the sample, start the server and check that all pages load. Don't commit.

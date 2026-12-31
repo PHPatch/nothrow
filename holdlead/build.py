@@ -8,7 +8,7 @@ from .baron import analyze_baron
 from .feed import read_series
 from .proof import analyze_proof
 from .sample import write_sample
-from .slips import LEAD_THRESHOLD, SLIP_DROP, SLIP_WINDOW, find_slips, lead_at, replay, replay_window, team_table
+from .slips import LEAD_THRESHOLD, SLIP_DROP, SLIP_KINDS, SLIP_WINDOW, find_slips, lead_at, replay, replay_window, team_table
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,6 +90,33 @@ def _team_file_name(team_id):
     return f"team-{quote(str(team_id), safe='-_.')}.json"
 
 
+def _game_season(game):
+    value = game.get("date") or game.get("season") or game.get("year")
+    try:
+        return int(str(value)[:4])
+    except (TypeError, ValueError):
+        return None
+
+
+def _compact_frames(frames, game):
+    player_order = list(game.get("players", {}))
+    team_order = list(game.get("teams", {}))
+    compact = []
+    for frame in frames:
+        row = {
+            "t": frame["t"],
+            "p": [
+                [position.get("x"), position.get("y"), position.get("alive")]
+                for position in (frame.get("players", {}).get(player, {}) for player in player_order)
+            ],
+            "g": [frame.get("gold", {}).get(team) for team in team_order],
+        }
+        if frame.get("events"):
+            row["e"] = frame["events"]
+        compact.append(row)
+    return compact
+
+
 def _lead_slip_cells(games):
     result = []
     for period_start, period_end, period_label in LEAD_PERIODS:
@@ -160,7 +187,7 @@ def _period_summary(games, team_id=None):
                     result[index]["slips"] += 1
                     break
         for index, (start, period_end, _) in enumerate(LEAD_PERIODS):
-            end = min(length, period_end if period_end is not None else length)
+            end = min(length - SLIP_WINDOW, period_end if period_end is not None else length)
             if end <= start:
                 continue
             changes = sorted({row[0] for row in game.get("gold", []) if start < row[0] < end})
@@ -209,6 +236,8 @@ def _slips_for_team(games, team_id, film_game_ids=None):
         matches[game_key] = {
             "teams": team_names,
             "players": metadata,
+            "player_order": list(metadata),
+            "team_order": list(team_names),
             "towers": [
                 {"t": event.get("t"), "tower": event.get("tower")}
                 for event in game.get("events", [])
@@ -313,7 +342,7 @@ def _encode(data):
 def build_data(games, output_directory, minimum_games_led=10, replays=None, invented=False):
     """Write the static index and team data for the web app."""
     if replays is None:
-        replays = 2 if invented else 6
+        replays = 10
     if replays < 0:
         raise ValueError("--replays must be zero or greater")
 
@@ -345,14 +374,39 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
         distinct = []
         seen_games = set()
         if replays:
+            selected = set()
+            for kind in SLIP_KINDS:
+                candidate = next((
+                    slip for slip in candidates
+                    if slip["kind"] == kind and id(slip) not in selected and slip.get("game_id") not in seen_games
+                ), None)
+                if candidate is None:
+                    candidate = next((slip for slip in candidates if slip["kind"] == kind and id(slip) not in selected), None)
+                if candidate is None:
+                    continue
+                selected.add(id(candidate))
+                seen_games.add(candidate.get("game_id"))
+                distinct.append((candidate, candidate["_game"]))
+                if len(distinct) >= replays:
+                    break
             for slip in candidates:
+                if len(distinct) >= replays:
+                    break
+                if id(slip) in selected:
+                    continue
                 game_id = slip.get("game_id")
                 if game_id in seen_games:
                     continue
                 seen_games.add(game_id)
+                selected.add(id(slip))
                 distinct.append((slip, slip["_game"]))
+            for slip in candidates:
                 if len(distinct) >= replays:
                     break
+                if id(slip) in selected:
+                    continue
+                selected.add(id(slip))
+                distinct.append((slip, slip["_game"]))
 
         for slip in slips:
             slip.pop("_game", None)
@@ -367,14 +421,14 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
         if len(payload) >= TEAM_FILE_LIMIT:
             raise ValueError(f"Team file without replay frames exceeds 400 KB: {team_path}")
         for item, frames in film_frames:
-            item["frames"] = frames
+            item["frames"] = _compact_frames(frames, item.pop("_game", {}))
             candidate_payload = _encode(base)
             if len(candidate_payload) >= TEAM_FILE_LIMIT:
                 del item["frames"]
             else:
                 payload = candidate_payload
         for slip, game in distinct:
-            frames = replay(game, slip)
+            frames = _compact_frames(replay(game, slip), game)
             slip["frames"] = frames
             candidate_payload = _encode(base)
             if len(candidate_payload) >= TEAM_FILE_LIMIT:
@@ -398,6 +452,7 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
     proof = analyze_proof(games)
     baron_public = {key: value for key, value in baron_analysis.items() if key != "moments"}
     index = {
+        "seasons": sorted({season for game in games if (season := _game_season(game)) is not None}),
         "league": {**league, "periods": _period_summary(games)},
         "teams": [{**team, "periods": _period_summary(games, team["team"])} for team in teams],
         "proof": proof,
@@ -415,7 +470,7 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Build the static Hold the Lead web data.")
     parser.add_argument("--sample", action="store_true", help="build invented sample data under web/sample")
-    parser.add_argument("--replays", type=int, help="frames to include for each team's biggest distinct-game drops")
+    parser.add_argument("--replays", type=int, help="up to this many replays per team, prioritizing each slip kind (default: 10)")
     parser.add_argument("--input", type=Path, help="normalized games JSONL (defaults to cache/games.jsonl)")
     parser.add_argument("--output", type=Path, help="output directory (defaults to web/data or web/sample)")
     args = parser.parse_args(argv)
