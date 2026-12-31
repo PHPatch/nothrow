@@ -43,13 +43,15 @@
       <section id="lessons-page" class="page-view lessons-page" aria-labelledby="lessons-headline">
         <p id="lesson-subtitle" class="lesson-subtitle">You are ahead, Baron is up and your first player dies. Look at the next 20 seconds.</p>
         <div id="lesson-episode-picture" class="lesson-episode-picture" role="group" aria-label="Baron outcomes by what happened in the 20 seconds after the first death"></div>
+        <p id="lesson-episode-summary" class="lesson-episode-summary"></p>
+        <p id="lesson-episode-note" class="lesson-episode-note"></p>
         <p id="lesson-scope" class="lesson-scope"></p>
         <div id="lesson-film-action" class="lesson-film-action"></div>
         <section class="late-game-check" aria-labelledby="late-game-title">
           <h2 id="late-game-title">Is it just late games or small leads?</h2>
           <table class="episode-comparison-table">
             <thead>
-              <tr><th scope="col">Time and lead</th><th scope="col">A second one dies</th><th scope="col">No second death</th></tr>
+              <tr><th scope="col">Time and lead</th><th scope="col">A second one dies</th><th scope="col">No second death (last two cards)</th></tr>
             </thead>
             <tbody id="lesson-episode-table"></tbody>
           </table>
@@ -174,6 +176,7 @@
           </section>
           <section aria-labelledby="practice-slips-title">
             <h2 id="practice-slips-title">Slip replays</h2>
+            <p id="practice-slip-summary" class="practice-slip-summary"></p>
             <div id="practice-slips" class="practice-film-list"></div>
           </section>
           <section id="practice-drill" class="drill-card" aria-labelledby="practice-content-title"></section>
@@ -199,6 +202,17 @@
           <h2 id="proof-held-up-title">Held up</h2>
           <p id="proof-held-up"></p>
           <small id="proof-held-up-detail" class="proof-note"></small>
+          <p id="proof-headcount" class="proof-headcount"></p>
+          <section class="proof-adjustment" aria-labelledby="proof-adjustment-title">
+            <h3 id="proof-adjustment-title">How the 3.5 is worked out</h3>
+            <div class="late-game-table-wrap">
+              <table class="episode-comparison-table proof-adjustment-table">
+                <thead><tr><th scope="col">Time and lead</th><th scope="col">Second death</th><th scope="col">No second death</th></tr></thead>
+                <tbody id="proof-strata"></tbody>
+              </table>
+            </div>
+            <p id="proof-strata-note" class="proof-note"></p>
+          </section>
         </section>
         <div class="proof-grid">
           <section aria-labelledby="proof-rate-title">
@@ -269,6 +283,6 @@
         </section>
       </section>
     </main>
-    <footer class="site-footer">Match data provided by GRID, © GRID eSports GmbH and Riot Games, Inc.; not endorsed by Riot Games, Cloud9, JetBrains or GRID.</footer>
+    <footer class="site-footer">NoThrow isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Match data provided by GRID. Not affiliated with Cloud9, JetBrains or GRID.</footer>
   </body>
 </html>

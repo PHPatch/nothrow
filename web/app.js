@@ -43,6 +43,7 @@ const elements = {
   proofNav: $("#proof-nav"), lessonsPage: $("#lessons-page"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"),
   lessonsHeadline: $("#lessons-headline"), lessonBaronPicture: $("#lesson-baron-picture"),
   lessonEpisodePicture: $("#lesson-episode-picture"), lessonScope: $("#lesson-scope"),
+  lessonEpisodeSummary: $("#lesson-episode-summary"), lessonEpisodeNote: $("#lesson-episode-note"),
   lessonHeadcountScope: $("#lesson-headcount-scope"), lessonFilmAction: $("#lesson-film-action"),
   lessonTimeSentence: $("#lesson-time-sentence"), lessonTimeTable: $("#lesson-episode-table"),
   lessonSlipSentence: $("#lesson-slip-sentence"), lessonSlipTable: $("#lesson-slip-table"),
@@ -59,11 +60,13 @@ const elements = {
   lostFilter: $("#lost-filter"), list: $("#slip-list"), count: $("#slip-count"),
   practiceSummary: $("#practice-summary"), practicePrintNote: $("#practice-print-note"), practiceBaronCounts: $("#practice-baron-counts"),
   practiceSmallSample: $("#practice-small-sample"),
-  practiceBaronFilm: $("#practice-baron-film"), practiceSlips: $("#practice-slips"),
+  practiceBaronFilm: $("#practice-baron-film"), practiceSlips: $("#practice-slips"), practiceSlipSummary: $("#practice-slip-summary"),
   practiceDrill: $("#practice-drill"), practiceNote: $("#practice-note"),
   opponentPicker: $("#opponent-picker"), opponentSummary: $("#opponent-summary"), opponentSlips: $("#opponent-slips"),
   proofAnswer: $("#proof-answer"), proofSampleNote: $("#proof-sample-note"),
   proofHeldUp: $("#proof-held-up"), proofHeldUpDetail: $("#proof-held-up-detail"),
+  proofHeadcount: $("#proof-headcount"), proofAdjustmentTitle: $("#proof-adjustment-title"),
+  proofStrata: $("#proof-strata"), proofStrataNote: $("#proof-strata-note"),
   proofRateAnswer: $("#proof-rate-answer"), proofRateStats: $("#proof-rate-stats"), proofRatePower: $("#proof-rate-power"),
   proofRateHistogram: $("#proof-rate-histogram"), proofRateChart: $("#proof-rate-chart"),
   proofLossAnswer: $("#proof-loss-answer"), proofLossStats: $("#proof-loss-stats"),
@@ -117,7 +120,7 @@ function setLoading(loading, message = "") {
 function showLoadError(error) {
   setLoading(false);
   elements.error.hidden = false;
-  elements.error.textContent = `Could not load team data. ${error.message}`;
+  elements.error.textContent = `Team data failed to load. ${error.message}`;
   elements.summary.textContent = "No team data is available.";
 }
 
@@ -276,13 +279,13 @@ function renderSlipKindStrip() {
   const activeKind = state.kindFilter === "has-replay" ? "all" : state.kindFilter;
   const leagueOutcomes = state.index.league?.kind_outcomes || {};
   const entries = [
-    { kind: "all", name: "All kinds", count: state.team.slips, context: "Choose a kind to see how often teams lost games with that kind of slip." },
     {
       kind: "one-down",
-      name: "One down, Baron up",
+      name: "Baron, one down",
       count: state.team.episode_summary?.episodes || 0,
-      context: "The 20 seconds after your first death, while Baron is up.",
+      context: "These cases are counted separately from the slips.",
     },
+    { kind: "all", name: "All kinds", count: state.team.slips, context: "Choose a kind to see how often teams lost games with that kind of slip." },
   ];
   for (const kind of LESSON_KINDS) {
     const outcome = leagueOutcomes[kind] || {};
@@ -309,43 +312,46 @@ function renderSlipKindStrip() {
     });
     elements.slipKindStrip.append(button);
   }
-  elements.slipKindContext.textContent = entries.find((item) => item.kind === activeKind)?.context || "";
+  const activeContext = entries.find((item) => item.kind === activeKind)?.context || "";
+  elements.slipKindContext.textContent = [entries[0].context, activeContext === entries[0].context ? "" : activeContext]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function proofPercent(value) {
-  return value === null || value === undefined ? "not available" : `${number(Number(value) * 100, 0)}%`;
+  return value === null || value === undefined ? "No estimate" : `${number(Number(value) * 100, 0)}%`;
 }
 
 function proofDecision(question) {
   if (!question || question.p === null || question.p === undefined) return "Not shown";
-  return Number(question.p) < 0.05 ? "Yes" : "We could not show it";
+  return Number(question.p) < 0.05 ? "Yes" : "Not clear in these splits";
 }
 
 function proofSplitRange(sensitivity) {
   const lowValue = sensitivity?.middle_95?.low;
   const highValue = sensitivity?.middle_95?.high;
   if (lowValue === null || lowValue === undefined || highValue === null || highValue === undefined) {
-    return "The middle 95% range is not available.";
+    return "The middle 95% range cannot be estimated from these splits.";
   }
   const low = Number(lowValue);
   const high = Number(highValue);
-  if (!Number.isFinite(low) || !Number.isFinite(high)) return "The middle 95% range is not available.";
+  if (!Number.isFinite(low) || !Number.isFinite(high)) return "The middle 95% range cannot be estimated from these splits.";
   return `Middle 95% of split results: ${low.toFixed(2)} to ${high.toFixed(2)}. This shows how much the answer moves with the split; it is not a confidence interval.`;
 }
 
 function proofCorrelationAnswer(sensitivity, splitCount, subject) {
-  if (sensitivity?.average === null || sensitivity?.average === undefined) return `The link for ${subject} is not available.`;
+  if (sensitivity?.average === null || sensitivity?.average === undefined) return `There is no estimate for ${subject} in these splits.`;
   const average = Number(sensitivity?.average);
-  if (!Number.isFinite(average)) return `The link for ${subject} is not available.`;
+  if (!Number.isFinite(average)) return `There is no estimate for ${subject} in these splits.`;
   const lowValue = sensitivity?.middle_95?.low;
   const highValue = sensitivity?.middle_95?.high;
   if (lowValue === null || lowValue === undefined || highValue === null || highValue === undefined) {
-    return `The link for ${subject} averaged ${average.toFixed(2)}, but the middle 95% of split results is unavailable.`;
+    return `The link for ${subject} averaged ${average.toFixed(2)}, but its split range has no estimate.`;
   }
   const low = Number(lowValue);
   const high = Number(highValue);
   if (!Number.isFinite(low) || !Number.isFinite(high)) {
-    return `The link for ${subject} averaged ${average.toFixed(2)}, but the middle 95% of split results is unavailable.`;
+    return `The link for ${subject} averaged ${average.toFixed(2)}, but its split range has no estimate.`;
   }
   const splits = number(splitCount, 0);
   if (low <= 0 && high >= 0) {
@@ -357,10 +363,10 @@ function proofCorrelationAnswer(sensitivity, splitCount, subject) {
 function proofRangeLabel(sensitivity, heldLabel = "Held up in part") {
   const low = sensitivity?.middle_95?.low;
   const high = sensitivity?.middle_95?.high;
-  if (low === null || low === undefined || high === null || high === undefined) return "Could not be judged";
+  if (low === null || low === undefined || high === null || high === undefined) return "Not enough split results";
   const lower = Number(low);
   const upper = Number(high);
-  if (!Number.isFinite(lower) || !Number.isFinite(upper)) return "Could not be judged";
+  if (!Number.isFinite(lower) || !Number.isFinite(upper)) return "Not enough split results";
   return lower > 0 ? heldLabel : "Did not hold up";
 }
 
@@ -377,9 +383,9 @@ const LESSON_KINDS = ["fight", "caught-objective", "objective", "caught", "map"]
 function renderBaronPicture(headcounts) {
   elements.lessonBaronPicture.replaceChildren();
   const panels = [
-    { key: "5v5", title: "All ten alive", rate: "opponent_rate", count: "opponent_takes", barons: "opponent_barons", baronTaker: "They", otherRate: "leader_rate", otherCount: "leader_takes", otherLabel: "You take it", meaning: "They take Baron" },
-    { key: "4v5", title: "One of yours is dead", rate: "opponent_rate", count: "opponent_takes", barons: "opponent_barons", baronTaker: "They", otherRate: "leader_rate", otherCount: "leader_takes", otherLabel: "You take it", meaning: "They take Baron" },
-    { key: "5v4", title: "One of theirs is dead", rate: "leader_rate", count: "leader_takes", barons: "leader_barons", baronTaker: "You", otherRate: "opponent_rate", otherCount: "opponent_takes", otherLabel: "They take it", meaning: "You take Baron" },
+    { key: "5v5", title: "All ten alive", rate: "opponent_rate", count: "opponent_takes", barons: "opponent_barons", otherRate: "leader_rate", otherCount: "leader_takes", otherLabel: "You take it", meaning: "They take Baron" },
+    { key: "4v5", title: "One of yours is dead", rate: "opponent_rate", count: "opponent_takes", barons: "opponent_barons", otherRate: "leader_rate", otherCount: "leader_takes", otherLabel: "You take it", meaning: "They take Baron" },
+    { key: "5v4", title: "One of theirs is dead", rate: "leader_rate", count: "leader_takes", barons: "leader_barons", otherRate: "opponent_rate", otherCount: "opponent_takes", otherLabel: "They take it", meaning: "You take Baron" },
   ];
   for (const panel of panels) {
     const { key } = panel;
@@ -403,8 +409,9 @@ function renderBaronPicture(headcounts) {
       node("h2", "baron-headcount-title", panel.title),
       node("strong", `baron-headcount-number ${panel.meaning === "You take Baron" ? "you-take" : "they-take"}`, rateText(item[panel.rate])),
       node("span", "baron-headcount-meaning", panel.meaning),
-      node("p", "baron-headcount-detail", `${panel.otherLabel} ${rateText(item[panel.otherRate])} (${number(item[panel.otherCount], 0)} of ${number(item.moments, 0)}).`),
-      node("p", "baron-headcount-barons", `${panel.baronTaker} took ${number(item[panel.barons], 0)} Barons this way.`),
+      node("p", "baron-headcount-detail", `${number(item[panel.count], 0)} of ${number(item.moments, 0)} moments`),
+      node("p", "baron-headcount-barons", `${number(item[panel.barons], 0)} different Barons: one Baron can be counted at more than one moment.`),
+      node("p", `baron-headcount-complement ${panel.otherLabel === "You take it" ? "you-take" : "they-take"}`, `${panel.otherLabel}: ${rateText(item[panel.otherRate])} (${number(item[panel.otherCount], 0)} of ${number(item.moments, 0)})`),
     );
     if (Number(item.moments) < 30) {
       card.append(node("small", "small-sample", "Small sample."));
@@ -416,14 +423,14 @@ function renderBaronPicture(headcounts) {
 function renderEpisodePicture(groups) {
   elements.lessonEpisodePicture.replaceChildren();
   const panels = [
-    { key: "second", title: "A second one dies", yours: 3, theirs: 5, result: "opponent", meaning: "They take Baron" },
-    { key: "alone", title: "Nobody else dies", yours: 4, theirs: 5, result: "opponent", meaning: "They take Baron" },
-    { key: "traded", title: "You trade one back", yours: 4, theirs: 4, result: "leader", meaning: "You take Baron" },
+    { key: "second", title: "You lose a second player", yours: 3, theirs: 5 },
+    { key: "alone", title: "Nobody else dies", yours: 4, theirs: 5 },
+    { key: "traded", title: "You trade one back", yours: 4, theirs: 4 },
   ];
   for (const panel of panels) {
     const item = groups[panel.key] || {};
     const episodes = Number(item.episodes) || 0;
-    const takes = Number(item[`${panel.result}_takes`]) || 0;
+    const takes = Number(item.opponent_takes) || 0;
     const card = node("article", "baron-headcount-panel episode-panel");
     const marks = node("div", "baron-headcount-marks");
     marks.setAttribute("role", "img");
@@ -440,13 +447,11 @@ function renderEpisodePicture(groups) {
     card.append(
       marks,
       node("h2", "baron-headcount-title", panel.title),
-      node("strong", `baron-headcount-number ${panel.result === "leader" ? "you-take" : "they-take"}`, rateText(episodes ? takes / episodes : 0)),
-      node("span", "baron-headcount-meaning", panel.meaning),
+      node("strong", "baron-headcount-number they-take", rateText(episodes ? takes / episodes : 0)),
+      node("span", "baron-headcount-meaning", "They take Baron"),
       node("p", "baron-headcount-detail", `${number(takes, 0)} of ${number(episodes, 0)}`),
     );
-    const otherTeam = panel.result === "leader" ? "opponent" : "leader";
-    const otherLabel = panel.result === "leader" ? "They take it" : "You take it";
-    card.append(node("p", "baron-headcount-detail", episodeTakeLine(item, otherTeam, otherLabel)));
+    card.append(node("p", "baron-headcount-complement", episodeTakeLine(item, "leader", "You take it:")));
     elements.lessonEpisodePicture.append(card);
   }
 }
@@ -462,6 +467,16 @@ function renderLessons() {
   elements.lessonsHeadline.textContent = "One down with Baron up? Don't lose another.";
   renderEpisodePicture(groups);
   elements.lessonScope.textContent = `Groups are fixed 20 seconds after the first death; Barons counted in the 60 seconds after that. ${number(summary.episodes, 0)} cases in ${number(summary.games, 0)} matches. These counts show a link, not proof of cause.${state.index.invented ? " NoThrow invented sample data." : ""}`;
+  const second = groups.second || {};
+  const noSecond = [groups.alone || {}, groups.traded || {}];
+  const noSecondEpisodes = noSecond.reduce((total, item) => total + (Number(item.episodes) || 0), 0);
+  const noSecondTakes = noSecond.reduce((total, item) => total + (Number(item.opponent_takes) || 0), 0);
+  const adjusted = episodes.adjusted || {};
+  const adjustedRange = adjusted.lower === null || adjusted.lower === undefined || adjusted.upper === null || adjusted.upper === undefined
+    ? "range not estimated from these cases"
+    : `likely range ${Number(adjusted.lower).toFixed(1)} to ${Number(adjusted.upper).toFixed(1)}`;
+  elements.lessonEpisodeSummary.textContent = `Without a second death (the last two cards together) they took it in ${number(noSecondTakes, 0)} of ${number(noSecondEpisodes, 0)} cases, ${rateText(noSecondEpisodes ? noSecondTakes / noSecondEpisodes : 0)}. At the same time and lead, a second death goes with losing Baron ${adjusted.ratio === null || adjusted.ratio === undefined ? "at a rate not estimated from these cases" : `${Number(adjusted.ratio).toFixed(1)} times as often`} (${adjustedRange}).`;
+  elements.lessonEpisodeNote.textContent = `In ${number(second.opponent_lost_too, 0)} of the ${number(second.episodes, 0)} the opponent had lost someone too.`;
   renderBaronPicture(headcounts);
   elements.lessonHeadcountScope.textContent = "Barons counted in the 90 seconds after each recorded headcount while ahead by 2,000 or more; counts are not unique matches.";
   elements.lessonFilmAction.replaceChildren();
@@ -495,14 +510,32 @@ function renderLessons() {
     }
     elements.lessonTimeTable.append(row);
   }
-  const adjusted = episodes.adjusted || {};
   const ratioAvailable = adjusted.ratio !== null && adjusted.ratio !== undefined;
   const rangeText = adjusted.lower === null || adjusted.lower === undefined || adjusted.upper === null || adjusted.upper === undefined
-    ? "range unavailable"
+    ? "no range estimate"
     : `likely range ${Number(adjusted.lower).toFixed(1)} to ${Number(adjusted.upper).toFixed(1)}`;
   elements.lessonTimeSentence.textContent = ratioAvailable
     ? `At the same time and lead, a second death goes with losing Baron ${Number(adjusted.ratio).toFixed(1)} times as often (${rangeText}).`
-    : "At the same time and lead, the adjusted ratio is not available.";
+    : "At the same time and lead, these cases do not give a stable adjusted ratio.";
+
+  const leadCells = new Map((lessons.lead_slips || []).map((item) => [`${item.time}|${item.lead}`, item]));
+  const leadTimes = [["12-20", "12:00 to 20:00"], ["20-25", "20:00 to 25:00"], ["25-30", "25:00 to 30:00"], ["30+", "After 30:00"]];
+  const leadBands = ["2,000-2,999", "3,000-4,999", "5,000-7,999", "8,000+"];
+  elements.lessonSlipTable.replaceChildren();
+  for (const [time, label] of leadTimes) {
+    const row = node("tr");
+    row.append(node("th", "", label));
+    for (const lead of leadBands) {
+      const cell = leadCells.get(`${time}|${lead}`) || {};
+      const observations = Number(cell.observations) || 0;
+      const text = observations
+        ? `${rateText(cell.slip_chance)} · ${number(cell.slips, 0)} of ${number(observations, 0)} moments`
+        : "—";
+      row.append(node("td", "", text));
+    }
+    elements.lessonSlipTable.append(row);
+  }
+  elements.lessonSlipSentence.textContent = "Each cell shows slips in observed 30-second moments at that game time and lead; moments are counted separately.";
 }
 
 function renderProofScatter(container, question, title) {
@@ -637,65 +670,92 @@ function renderProofHistogram(container, sensitivity, title) {
 function renderProof() {
   if (!state.index || !state.team) return;
   const proof = state.index.proof || {};
+  const lessonEpisodes = state.index.lessons?.episodes || {};
+  const lessonGroups = lessonEpisodes.by_group || {};
+  const second = lessonGroups.second || {};
+  const noSecondGroups = [lessonGroups.alone || {}, lessonGroups.traded || {}];
+  const noSecondCases = noSecondGroups.reduce((total, item) => total + (Number(item.episodes) || 0), 0);
+  const noSecondTakes = noSecondGroups.reduce((total, item) => total + (Number(item.opponent_takes) || 0), 0);
   const teamCount = Number(proof.eligible_teams) || 0;
   const sensitivity = proof.split_sensitivity || {};
   const splitCount = Number(sensitivity.count) || 0;
   const teamRule = `The same eligibility rule applies in every split: at least ${number(proof.minimum_led_games, 0)} led games overall and ${number(proof.minimum_half_led_games, 0)} in each half.`;
+  const adjustedEpisode = lessonEpisodes.adjusted || {};
+  const adjustedEpisodeRange = adjustedEpisode.lower === null || adjustedEpisode.lower === undefined
+    || adjustedEpisode.upper === null || adjustedEpisode.upper === undefined
+    ? "range not estimated"
+    : `likely range ${Number(adjustedEpisode.lower).toFixed(1)} to ${Number(adjustedEpisode.upper).toFixed(1)}`;
   const adjustedHeadcount = state.index.lessons?.baron?.adjusted || {};
   const overallRatioValue = adjustedHeadcount.ratio;
   const overallRatio = Number(overallRatioValue);
   const overallRatioAvailable = overallRatioValue !== null && overallRatioValue !== undefined && Number.isFinite(overallRatio);
   const rateLabel = proofRangeLabel(sensitivity.rate);
-  const headcountSeasons = Object.entries(state.index.lessons?.baron?.by_season || {})
+  const seasonEntries = Object.entries(lessonEpisodes.by_season || {})
     .sort(([left], [right]) => Number(left) - Number(right));
-  const headcountResults = headcountSeasons.map(([season, item]) => {
+  const seasonResults = seasonEntries.map(([season, item]) => {
+    const seasonSecond = item.by_group?.second || {};
+    const seasonNoSecond = [item.by_group?.alone || {}, item.by_group?.traded || {}];
+    const noSecondCasesForSeason = seasonNoSecond.reduce((total, group) => total + (Number(group.episodes) || 0), 0);
+    const noSecondTakesForSeason = seasonNoSecond.reduce((total, group) => total + (Number(group.opponent_takes) || 0), 0);
     const adjusted = item.adjusted || {};
-    if (adjusted.ratio === null || adjusted.ratio === undefined) return `${season}: not enough data to estimate the adjusted risk ratio`;
     const range = adjusted.lower === null || adjusted.lower === undefined || adjusted.upper === null || adjusted.upper === undefined
-      ? "95% game-resample range not available"
-      : `95% game-resample range ${Number(adjusted.lower).toFixed(2)}–${Number(adjusted.upper).toFixed(2)}`;
-    return `${season}: ${Number(adjusted.ratio).toFixed(2)} (${range})`;
+      ? "range not estimated"
+      : `likely range ${Number(adjusted.lower).toFixed(1)} to ${Number(adjusted.upper).toFixed(1)}`;
+    const ratio = adjusted.ratio === null || adjusted.ratio === undefined ? "adjusted ratio not estimated" : `${Number(adjusted.ratio).toFixed(1)} times as often`;
+    return `${season}: second death ${number(seasonSecond.opponent_takes, 0)} of ${number(seasonSecond.episodes, 0)}; no second death ${number(noSecondTakesForSeason, 0)} of ${number(noSecondCasesForSeason, 0)}; ${ratio} (${range})`;
   });
-  const seasonRatios = headcountSeasons
-    .filter(([, item]) => item.adjusted?.ratio !== null && item.adjusted?.ratio !== undefined && Number.isFinite(Number(item.adjusted.ratio)))
-    .map(([season, item]) => `${Number(item.adjusted.ratio).toFixed(1)} times in ${season}`);
   const lossLow = sensitivity.led_loss?.middle_95?.low;
   const lossHigh = sensitivity.led_loss?.middle_95?.high;
   const lossRangeAvailable = lossLow !== null && lossLow !== undefined && lossHigh !== null && lossHigh !== undefined
     && Number.isFinite(Number(lossLow)) && Number.isFinite(Number(lossHigh));
   const lossHeld = lossRangeAvailable && Number(lossLow) > 0;
   const rateNotHeld = rateLabel === "Did not hold up";
-  const rateUnavailable = rateLabel === "Could not be judged";
+  const rateNoEstimate = rateLabel === "Not enough split results";
   const kindTested = (proof.kinds || []).some((item) => item.p !== null && item.p !== undefined);
   const kindHeld = (proof.kinds || []).some((item) => item.p !== null && item.p !== undefined && Number(item.p) < 0.05);
   elements.proofAnswer.textContent = [
-    overallRatioAvailable
-      ? `Held up: with one player down, the opponent took Baron ${overallRatio.toFixed(1)} times as often. ${headcountSeasons.length === 2 && seasonRatios.length === 2 ? "True in both seasons." : seasonRatios.length ? `Shown in ${seasonRatios.join(" and ")}.` : "Season checks were not available."}`
-      : "Could not check: the one-player-down Baron comparison was not available.",
+    `Second death: They took Baron in ${number(second.opponent_takes, 0)} of ${number(second.episodes, 0)} cases (${rateText(second.episodes ? second.opponent_takes / second.episodes : 0)}), versus ${number(noSecondTakes, 0)} of ${number(noSecondCases, 0)} without a second death (${rateText(noSecondCases ? noSecondTakes / noSecondCases : 0)}).`,
+    adjustedEpisode.ratio === null || adjustedEpisode.ratio === undefined
+      ? "Adjusted for time and lead: the sample is too small for a stable ratio."
+      : `Adjusted for time and lead: ${Number(adjustedEpisode.ratio).toFixed(1)} times as often (${adjustedEpisodeRange}).`,
+    seasonResults.length ? `Each season on its own: ${seasonResults.join("; ")}.` : "There are no season-by-season episode cases to show.",
     lossHeld
       ? "Held up in part: teams that lost more leads in one half of their matches did so in the other half too. Most of that is team strength."
       : lossRangeAvailable
         ? "Did not hold up: teams that lost more leads in one half did not reliably do so in the other half."
-        : "Could not check whether lost leads carried over between halves.",
+        : "There are too few eligible teams to compare lost leads across halves.",
     rateNotHeld && kindTested && !kindHeld
       ? "Did not hold up: how often a team lets leads slip, and how. It did not carry over."
-      : rateUnavailable && !kindTested
-        ? "Could not check whether slip frequency or kind carried over between halves."
-        : rateUnavailable && !kindHeld
-          ? "Could not check slip frequency; the tested slip kinds did not carry over."
-          : rateNotHeld && !kindTested && !kindHeld
-            ? "Slip frequency did not carry over; slip-kind checks were not available."
+      : rateNoEstimate && !kindTested
+        ? "There are too few eligible teams to compare slip frequency or kind across halves."
+        : rateNoEstimate && !kindHeld
+          ? "There are too few eligible teams to compare slip frequency across halves."
+        : rateNotHeld && !kindTested && !kindHeld
+            ? "Slip frequency did not carry over; the kinds were not tested."
             : "Mixed result: some slip measures carried over in these checks; see the results below.",
   ].join("\n");
   elements.proofSampleNote.textContent = teamCount
     ? `${number(teamCount, 0)} teams qualify in the date split. ${teamRule} The dots show the date split; the histograms show random splits.`
     : `There are not enough teams with led games in both halves. ${teamRule}`;
-  elements.proofHeldUp.textContent = overallRatioAvailable
-    ? `One player down, the opponent took Baron ${overallRatio.toFixed(1)} times as often. ${headcountSeasons.length === 2 && seasonRatios.length === 2 ? `It held in both seasons: ${seasonRatios.join(", ")}.` : seasonRatios.length ? `It held in ${seasonRatios.join(", ")}.` : "Season-level comparisons were not available."}`
-    : "The head-count comparison could not be estimated for the seasons in this data.";
-  elements.proofHeldUpDetail.textContent = headcountResults.length
-    ? `Adjusted for game time and lead; 95% game-resample ranges: ${headcountResults.join("; ")}. These are observed associations, not proof that head count alone caused the difference.`
-    : "Adjusted head-count estimates and game-resample ranges are unavailable.";
+  elements.proofHeldUp.textContent = `They took Baron in ${number(second.opponent_takes, 0)} of ${number(second.episodes, 0)} cases with a second death (${rateText(second.episodes ? second.opponent_takes / second.episodes : 0)}), versus ${number(noSecondTakes, 0)} of ${number(noSecondCases, 0)} cases without a second death (${rateText(noSecondCases ? noSecondTakes / noSecondCases : 0)}).`;
+  elements.proofHeldUpDetail.textContent = `${adjustedEpisode.ratio === null || adjustedEpisode.ratio === undefined ? "Adjusted for time and lead: no stable ratio from this sample." : `Adjusted for time and lead: ${Number(adjustedEpisode.ratio).toFixed(1)} times as often (${adjustedEpisodeRange}).`} ${seasonResults.length ? `By season: ${seasonResults.join("; ")}.` : "No season-specific episode counts in this sample."}`;
+  const fiveVFive = state.index.lessons?.baron?.headcounts?.["5v5"] || {};
+  const fourVFive = state.index.lessons?.baron?.headcounts?.["4v5"] || {};
+  elements.proofHeadcount.textContent = `Head count, a smaller lesson: at 4v5, they took Baron in ${number(fourVFive.opponent_takes, 0)} of ${number(fourVFive.moments, 0)} moments; at 5v5, ${number(fiveVFive.opponent_takes, 0)} of ${number(fiveVFive.moments, 0)}. Adjusted for time and lead, ${overallRatioAvailable ? `${overallRatio.toFixed(1)} times as often (${adjustedHeadcount.lower === null || adjustedHeadcount.lower === undefined || adjustedHeadcount.upper === null || adjustedHeadcount.upper === undefined ? "range not estimated" : `likely range ${Number(adjustedHeadcount.lower).toFixed(1)} to ${Number(adjustedHeadcount.upper).toFixed(1)}`})` : "there is no stable ratio in this sample"}.`;
+  elements.proofStrata.replaceChildren();
+  for (const cellData of lessonEpisodes.comparison_cells || []) {
+    const row = node("tr");
+    row.append(
+      node("th", "", `${cellData.time_band} · ${cellData.lead_band}`),
+      node("td", "", `${number(cellData.second?.opponent_takes, 0)} of ${number(cellData.second?.episodes, 0)}`),
+      node("td", "", `${number(cellData.no_second?.opponent_takes, 0)} of ${number(cellData.no_second?.episodes, 0)}`),
+    );
+    elements.proofStrata.append(row);
+  }
+  elements.proofAdjustmentTitle.textContent = adjustedEpisode.ratio === null || adjustedEpisode.ratio === undefined
+    ? "How the adjusted comparison is worked out"
+    : `How the ${Number(adjustedEpisode.ratio).toFixed(1)} is worked out`;
+  elements.proofStrataNote.textContent = "A Mantel–Haenszel ratio compares second-death and no-second-death cases within each time-and-lead group, then combines those group comparisons.";
   elements.proofRateAnswer.textContent = proofCorrelationAnswer(sensitivity.rate, splitCount, "slip rates");
   elements.proofRateStats.textContent = proofSplitRange(sensitivity.rate);
   const power = proof.slip_rate_power || {};
@@ -716,8 +776,8 @@ function renderProof() {
     row.append(
       node("th", "", proofKindName(item.kind)),
       node("td", "", decision === "Yes" ? "Held up" : decision === "Not shown" ? "Not tested" : "Did not carry over"),
-      node("td", "", Number.isFinite(Number(item.correlation)) ? Number(item.correlation).toFixed(2) : "not available"),
-      node("td", "", item.p === null || item.p === undefined ? "not available" : Number(item.p).toFixed(3)),
+      node("td", "", Number.isFinite(Number(item.correlation)) ? Number(item.correlation).toFixed(2) : "—"),
+      node("td", "", item.p === null || item.p === undefined ? "—" : Number(item.p).toFixed(3)),
     );
     elements.proofKinds.append(row);
   }
@@ -750,14 +810,17 @@ function renderPractice() {
   elements.practiceSmallSample.hidden = true;
   const teamGroups = state.team.episode_summary?.by_group || {};
   const allGroups = state.index.lessons?.episodes?.by_group || {};
-  const groupLabels = { second: "A second one dies", alone: "Nobody else dies", traded: "You trade one back" };
+  const groupLabels = { second: "You lose a second player", alone: "Nobody else dies", traded: "You trade one back" };
   let hasSmallGroup = false;
   for (const key of ["second", "alone", "traded"]) {
     const own = teamGroups[key] || {};
     const all = allGroups[key] || {};
     const card = node("article", "practice-episode-group");
     card.append(node("h3", "", groupLabels[key]));
-    for (const text of episodeOutcomeLines(own, all)) card.append(node("p", "practice-episode-counts", text));
+    episodeOutcomeLines(own, all).forEach((text, index) => {
+      const tone = index === 1 ? "you-take" : "they-take";
+      card.append(node("p", `practice-episode-counts ${tone}`, text));
+    });
     hasSmallGroup ||= Number(own.episodes) < 30;
     elements.practiceBaronCounts.append(card);
   }
@@ -787,6 +850,10 @@ function renderPractice() {
   }
 
   elements.practiceSlips.replaceChildren();
+  const kindCounts = state.team.kinds || {};
+  const [mostCommonKind, mostCommonCount] = Object.entries(kindCounts).sort((left, right) => Number(right[1]) - Number(left[1]))[0] || [null, 0];
+  const mostCommonLabel = mostCommonKind ? slipKindLabel(mostCommonKind).replace(/^./, (letter) => letter.toLowerCase()) : "no slip kind";
+  elements.practiceSlipSummary.textContent = `What happened most in your slips: ${mostCommonLabel}, ${number(mostCommonCount, 0)} of ${number(state.team.slips, 0)}.`;
   const slips = [...(state.detail.slips || [])]
     .sort((left, right) => (Number(right.lost) || 0) - (Number(left.lost) || 0))
     .slice(0, 3);
@@ -803,7 +870,9 @@ function renderPractice() {
       );
       elements.practiceSlips.append(link);
     }
-    const dates = [...new Set(slips.filter((slip) => !slip.frames?.length).map((slip) => slip.date || "Date not recorded"))];
+    const shownDates = new Set(replaySlips.map((slip) => slip.date || "Date not recorded"));
+    const dates = [...new Set(slips.filter((slip) => !slip.frames?.length).map((slip) => slip.date || "Date not recorded"))]
+      .filter((date) => !shownDates.has(date));
     if (dates.length) elements.practiceSlips.append(node("p", "practice-film-dates", `Other dates: ${dates.join(", ")}.`));
     if (!replaySlips.length && !dates.length) elements.practiceSlips.append(node("p", "", "No slip replay is available."));
   }
@@ -844,8 +913,10 @@ async function renderOpponent() {
   elements.opponentSummary.textContent = opponentSentence(opponent, state.index.league || {});
   const request = ++state.opponentRequest;
   const file = opponent.file || `team-${encodeURIComponent(opponent.team)}.json`;
+  elements.opponentSlips.append(node("p", "opponent-loading", `Loading ${opponent.name}'s film...`));
   const detail = await getJson(`${state.source}/${file}`);
   if (!isLatestRequest(request, state.opponentRequest) || String(state.opponentId) !== String(opponent.team)) return;
+  elements.opponentSlips.replaceChildren();
   const episodes = replayFirstSlips(detail.episodes || []).slice(0, 3);
   if (episodes.length) {
     elements.opponentSlips.append(node("h3", "opponent-slip-heading", "One down, Baron up"));
@@ -1070,8 +1141,15 @@ function renderPlayers(frame, slip) {
 function renderPlayerList(frame, players) {
   elements.playerList.replaceChildren();
   const initials = assignPlayerInitials(players);
-  for (const [playerId, player] of Object.entries(players)) {
+  const studiedTeam = String(state.detail?.team ?? "");
+  const orderedPlayers = Object.entries(players).sort(([, left], [, right]) => {
+    const leftOurs = String(left.team) === studiedTeam;
+    const rightOurs = String(right.team) === studiedTeam;
+    return Number(rightOurs) - Number(leftOurs);
+  });
+  for (const [playerId, player] of orderedPlayers) {
     const dead = frame.players?.[playerId]?.alive === false;
+    const ours = String(player.team) === studiedTeam;
     const entry = node("li", `player-list-entry${dead ? " player-is-dead" : ""}`);
     const name = node("span", "player-list-details");
     name.append(
@@ -1079,7 +1157,7 @@ function renderPlayerList(frame, players) {
       node("span", "", player.name || "Player"),
     );
     entry.append(
-      node("span", "player-list-initials", initials[playerId] || "?"),
+      node("span", `player-list-initials ${ours ? "player-list-yours" : "player-list-theirs"}`, initials[playerId] || "?"),
       name,
       node("span", "player-list-dead-mark", dead ? "×" : ""),
     );
@@ -1131,6 +1209,8 @@ function renderReplayMarkers(slip, frames) {
   const visibleMarkers = replayMarkers(slip).filter((marker) => marker.at >= first && marker.at <= last);
   const trackWidth = elements.slider.getBoundingClientRect().width || 440;
   const markerLayout = replayMarkerLayout(visibleMarkers, first, last, trackWidth);
+  const chartHeight = Math.max(70, 67 + (Math.max(0, ...markerLayout.map((marker) => marker.row)) + 1) * 13);
+  elements.leadMarkers.parentElement.setAttribute("viewBox", `0 0 640 ${chartHeight}`);
   const markerSpace = (Math.max(0, ...markerLayout.map((marker) => marker.row)) + 1) * 11 + 4;
   elements.slider.parentElement.style.setProperty("--marker-space", `${markerSpace}px`);
   for (const marker of markerLayout) {
@@ -1147,7 +1227,7 @@ function renderReplayMarkers(slip, frames) {
     );
     const label = svgElement("text", {
       x,
-      y: 67,
+      y: 67 + marker.row * 13,
       "text-anchor": fraction < 0.1 ? "start" : fraction > 0.9 ? "end" : "middle",
       class: "lead-event-label",
     });

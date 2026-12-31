@@ -134,7 +134,7 @@ def test_life_sign_must_be_more_than_three_seconds_after_a_kill():
 
 def test_analysis_reports_episode_counts_by_season_lead_time_and_team():
     records = [
-        game([kill(1500, "blue-0"), kill(1510, "blue-1"), baron(1521, RED)], game_id="opponent-take"),
+        game([kill(1500, "blue-0"), kill(1510, "blue-1"), kill(1515, "red-0"), baron(1521, RED)], game_id="opponent-take"),
         game([kill(1500, "blue-0"), kill(1510, "blue-1"), baron(1521, BLUE)], game_id="second-leader-take"),
         game([kill(1500, "blue-0"), kill(1510, "red-0"), baron(1521, RED)], game_id="traded-opponent-take"),
         game([kill(1500, "blue-0"), baron(1521, BLUE)], game_id="alone-leader-take"),
@@ -163,6 +163,10 @@ def test_analysis_reports_episode_counts_by_season_lead_time_and_team():
     assert compared["second"]["episodes"] == 2
     assert compared["no_second"]["episodes"] == 2
     assert result["by_season"]["2025"]["episodes"] == 4
+    assert result["by_season"]["2025"]["adjusted"]["ratio"] == 1.0
+    assert result["by_season"]["2025"]["by_group"]["second"]["episodes"] == 2
+    assert result["by_season"]["2025"]["by_group"]["second"]["opponent_lost_too"] == 1
+    assert result["by_group"]["second"]["opponent_lost_too"] == 1
     cell = next(cell for cell in result["cells"] if cell["season"] == 2025 and cell["episodes"])
     assert cell["lead_band"] == "2,000-3,999"
     assert cell["time_band"] == "25 to 30"

@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -134,6 +135,39 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
 
     assert episode_replays > 0
     assert index["seasons"] == sorted({int(game["date"][:4]) for game in games})
+
+
+def test_sample_publishes_all_page_data_and_has_no_empty_case_tables(tmp_path):
+    games = _sample_games(tmp_path)
+    output = tmp_path / "web" / "sample"
+    index = build_data(games, output, minimum_games_led=5, invented=True, resamples=PROOF_RESAMPLES)
+    assert {"teams", "league", "lessons", "proof", "seasons"} <= index.keys()
+    lessons = index["lessons"]
+    baron = lessons["baron"]
+    episodes = lessons["episodes"]
+
+    assert {"headcounts", "adjusted", "by_season"} <= baron.keys()
+    assert {"summary", "by_group", "comparison_marginals", "adjusted", "by_season"} <= episodes.keys()
+    assert len(episodes["comparison_cells"]) == 9
+    assert {"eligible_teams", "minimum_led_games", "minimum_half_led_games", "split_sensitivity", "slip_rate_power",
+            "rate", "led_loss", "fairness", "kinds", "practical", "slip_buckets"} <= index["proof"].keys()
+    assert episodes["summary"]["episodes"] > 0
+    assert episodes["by_group"]["second"]["episodes"] > 0
+    assert episodes["by_group"]["alone"]["episodes"] + episodes["by_group"]["traded"]["episodes"] > 0
+    assert any(item["second"]["episodes"] + item["no_second"]["episodes"] for item in episodes["comparison_marginals"])
+    assert lessons["lead_slips"] and any(item["observations"] for item in lessons["lead_slips"])
+    assert index["proof"]["kinds"] and index["proof"]["slip_buckets"]
+    assert all(item["moments"] for item in baron["headcounts"].values())
+
+    team = next(item for item in index["teams"] if item["slips"] and item["episode_summary"]["episodes"])
+    detail = json.loads((output / team["file"]).read_text(encoding="utf-8"))
+    assert detail["slips"]
+    assert detail["episodes"]
+    assert any(other["team"] != team["team"] for other in index["teams"])
+
+    page_copy = "\n".join((ROOT / "web" / name).read_text(encoding="utf-8") for name in ("app.js", "core.js"))
+    assert not re.search(r"\b(?:could not|unavailable|not available)\b", page_copy, re.IGNORECASE)
+    assert (output / "index.json").stat().st_size < 260_000
 
 
 def test_episode_replay_selection_keeps_traded_baron_answer_ahead_of_older_alone_case(monkeypatch):
@@ -342,13 +376,14 @@ def test_slips_page_and_proof_copy_keep_scope_and_counts_clear():
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
 
     assert 'id="slip-kind-context"' in html
-    assert 'name: "One down, Baron up"' in app
+    assert 'name: "Baron, one down"' in app
+    assert 'context: "These cases are counted separately from the slips."' in app
     assert "In all leagues, teams lost" in app
     assert '`${teamName}: they took Baron after ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths. Watch`' in core
-    assert "Held up: with one player down" in app
+    assert "Second death: They took Baron in" in app
     assert "Did not carry over" in app
     assert "Did not hold up: how often a team lets leads slip" in app
-    assert "Could not check whether lost leads carried over between halves." in app
+    assert not re.search(r"\b(?:could not|unavailable|not available)\b", app + core, re.IGNORECASE)
     assert "Groups are fixed 20 seconds after the first death; Barons counted in the 60 seconds after that." in app
     assert 'content: "×"' in css and "transform: rotate(-45deg)" in css
     assert ".slip-kind-strip { display: flex; flex-wrap: wrap;" in css
@@ -361,11 +396,27 @@ def test_headcount_panels_keep_their_own_counts_and_small_phone_rate_text():
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
 
     assert 'lessonHeadcountScope.textContent = "Barons counted in the 90 seconds after each recorded headcount while ahead by 2,000 or more; counts are not unique matches."' in app
-    assert '`${panel.baronTaker} took ${number(item[panel.barons], 0)} Barons this way.`' in app
-    assert 'barons: "opponent_barons", baronTaker: "They"' in app
-    assert 'barons: "leader_barons", baronTaker: "You"' in app
+    assert "different Barons: one Baron can be counted at more than one moment." in app
+    assert 'barons: "opponent_barons"' in app
+    assert 'barons: "leader_barons"' in app
     mobile = css.split("@media (max-width: 560px)", 1)[1]
     assert ".rate-sentence { font-size: 13px; }" in mobile
+
+
+def test_film_and_replay_pages_keep_the_requested_counts_loading_and_labels():
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+
+    loading = app.index('elements.opponentSlips.append(node("p", "opponent-loading", `Loading ${opponent.name}\'s film...`))')
+    fetch = app.index("const detail = await getJson(`${state.source}/${file}`)", loading)
+    assert loading < fetch
+    assert "What happened most in your slips: ${mostCommonLabel}, ${number(mostCommonCount, 0)} of ${number(state.team.slips, 0)}." in app
+    assert ".filter((date) => !shownDates.has(date))" in app
+    assert ".practice-example-link { display: grid; gap: 4px; padding: 10px 12px;" in css
+    assert ".practice-episode-counts.they-take" in css and ".practice-episode-counts.you-take" in css
+    assert "player-list-yours" in app and "player-list-theirs" in app
+    assert ".player-list-initials.player-list-yours { color: #286c57; }" in css
+    assert ".player-list-initials.player-list-theirs { color: #a04937; }" in css
 
 
 def test_slip_text_describes_negative_lead_without_a_negative_number():
@@ -584,7 +635,7 @@ def test_lessons_episode_panels_and_next_opponent_cases_match_the_review():
 
     assert ".lesson-episode-picture .baron-headcount-number { font-size: clamp(42px" in css
     assert ".lesson-baron-picture .baron-headcount-number { font-size: clamp(24px" in css
-    assert "episodeTakeLine(item, otherTeam, otherLabel)" in app
+    assert 'episodeTakeLine(item, "leader", "You take it:")' in app
     assert 'node("h3", "opponent-slip-heading", "One down, Baron up")' in app
     assert "${episode.date || \"Date not recorded\"} · Game ${gameNumber} vs ${matchOpponent}" in app
     assert "sliderMark.style.left = `${marker.labelCenter}px`" in app
@@ -692,7 +743,7 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     assert 'id="opponent-slips"' in html
     assert 'id="lesson-slip-table"' in html
     assert 'id="lesson-baron-picture"' in html
-    assert "Match data provided by GRID, © GRID eSports GmbH and Riot Games, Inc.; not endorsed by Riot Games, Cloud9, JetBrains or GRID." in html
+    assert "NoThrow isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Match data provided by GRID. Not affiliated with Cloud9, JetBrains or GRID." in html
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     core = (ROOT / "web" / "core.js").read_text(encoding="utf-8")
     assert "they took Baron after" in core

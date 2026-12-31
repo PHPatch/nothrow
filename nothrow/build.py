@@ -589,7 +589,11 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
         })
 
     proof = analyze_proof(games, resamples=resamples)
-    baron_public = {"headcounts": baron_analysis["headcounts"]}
+    baron_public = {
+        "headcounts": baron_analysis["headcounts"],
+        "adjusted": baron_analysis["adjusted"],
+        "by_season": baron_analysis["by_season"],
+    }
     index = {
         "seasons": sorted({season for game in games if (season := _game_season(game)) is not None}),
         "leagues": _league_codes(games),
@@ -606,8 +610,10 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
             "episodes": {
                 "summary": episode_analysis["summary"],
                 "by_group": episode_analysis["by_group"],
+                "comparison_cells": episode_analysis["comparison_cells"],
                 "comparison_marginals": episode_analysis["comparison_marginals"],
                 "adjusted": episode_analysis["adjusted"],
+                "by_season": episode_analysis["by_season"],
             },
             "lead_slips": _lead_slip_cells(games),
         },

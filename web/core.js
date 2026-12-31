@@ -37,13 +37,12 @@ export function episodeOutcomeLines(own, all) {
     const teamTakes = Number(own?.[key]) || 0;
     const allTakes = Number(all?.[key]) || 0;
     const teamCount = `${formatNumber(teamTakes)} of ${formatNumber(teamEpisodes)}`;
-    const teamRate = teamEpisodes >= 30 ? ` (${Math.round(teamTakes / teamEpisodes * 100)}%)` : "";
     const allRate = allEpisodes ? Math.round(allTakes / allEpisodes * 100) : 0;
-    return `${label}: ${teamCount}${teamRate} (all teams ${formatNumber(allTakes)} of ${formatNumber(allEpisodes)}, ${allRate}%)${punctuation}`;
+    return `${label}: ${allRate}% (${formatNumber(allTakes)} of ${formatNumber(allEpisodes)} all teams; this team ${teamCount})${punctuation}`;
   };
   return [
-    line("They took Baron", "opponent_takes"),
-    line("You took it", "leader_takes", "."),
+    line("They take Baron", "opponent_takes"),
+    line("You take it", "leader_takes", "."),
   ];
 }
 
@@ -61,7 +60,7 @@ export function episodeDetails(episode) {
   const group = details[episode?.group];
   return group && ending[episode?.outcome]
     ? `${group} ${ending[episode.outcome]}`
-    : "Episode details are unavailable.";
+    : "Episode details are not recorded.";
 }
 
 export function episodeTakeLine(item, team, label) {
@@ -169,19 +168,19 @@ export function replayMarkers(slip) {
 
 export function proofLedLossAnswer(sensitivity) {
   if (sensitivity?.average === null || sensitivity?.average === undefined) {
-    return "The link between lost leads across match halves is not available.";
+    return "There is no estimate for the link between lost leads across match halves.";
   }
   const average = Number(sensitivity?.average);
-  if (!Number.isFinite(average)) return "The link between lost leads across match halves is not available.";
+  if (!Number.isFinite(average)) return "There is no estimate for the link between lost leads across match halves.";
   const lowValue = sensitivity?.middle_95?.low;
   const highValue = sensitivity?.middle_95?.high;
   if (lowValue === null || lowValue === undefined || highValue === null || highValue === undefined) {
-    return `The link averaged ${average.toFixed(2)}, but the middle 95% of split results is unavailable.`;
+    return `The link averaged ${average.toFixed(2)}, but its split range has no estimate.`;
   }
   const low = Number(lowValue);
   const high = Number(highValue);
   if (!Number.isFinite(low) || !Number.isFinite(high)) {
-    return `The link averaged ${average.toFixed(2)}, but the middle 95% of split results is unavailable.`;
+    return `The link averaged ${average.toFixed(2)}, but its split range has no estimate.`;
   }
   if (low <= 0 && high >= 0) {
     return `Not from this data. The middle 95% of split results includes zero (${low.toFixed(2)} to ${high.toFixed(2)}); the link averaged ${average.toFixed(2)}.`;

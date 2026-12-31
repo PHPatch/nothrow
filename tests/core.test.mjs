@@ -86,8 +86,8 @@ test("episode outcome lines keep small team samples as counts and show league pe
     { episodes: 10, opponent_takes: 3, leader_takes: 1 },
     { episodes: 209, opponent_takes: 82, leader_takes: 15 },
   ), [
-    "They took Baron: 3 of 10 (all teams 82 of 209, 39%)",
-    "You took it: 1 of 10 (all teams 15 of 209, 7%).",
+    "They take Baron: 39% (82 of 209 all teams; this team 3 of 10)",
+    "You take it: 7% (15 of 209 all teams; this team 1 of 10).",
   ]);
 });
 

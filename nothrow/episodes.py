@@ -144,6 +144,7 @@ def _episode(game, game_index, second, leader, opponent, lead, first_kill, baron
         "group": group,
         "outcome": outcome,
         "taken_at": taken_at,
+        "opponent_lost_too": bool(opponent_kills),
         "won": game.get("winner") is not None and str(game.get("winner")) == leader,
         "second_death_at": leader_kills[0].get("t") if leader_kills else None,
         "trade_at": opponent_kills[0].get("t") if not leader_kills and opponent_kills else None,
@@ -213,6 +214,7 @@ def _summary(episodes):
         "alone": sum(episode["group"] == "alone" for episode in episodes),
         "opponent_takes": sum(episode["outcome"] == "opponent" for episode in episodes),
         "leader_takes": sum(episode["outcome"] == "leader" for episode in episodes),
+        "opponent_lost_too": sum(bool(episode.get("opponent_lost_too")) for episode in episodes),
         "games_won": len({episode["game_id"] for episode in episodes if episode["won"]}),
         "games": len({episode["game_id"] for episode in episodes}),
     }
@@ -381,6 +383,12 @@ def analyze_episodes(games, bootstrap_resamples=500, seed=20260404):
             },
             "cells": _cells(rows, seasons, team),
         }
+    by_season = _by_label(episodes, "season", [str(season) for season in seasons])
+    for season in seasons:
+        season_episodes = [episode for episode in episodes if episode["season"] == season]
+        by_season[str(season)]["adjusted"] = _adjusted_ratio(
+            season_episodes, bootstrap_resamples, seed + int(season)
+        )
     return {
         "summary": _summary(episodes),
         "by_group": {
@@ -388,7 +396,7 @@ def analyze_episodes(games, bootstrap_resamples=500, seed=20260404):
         },
         "comparison_cells": _comparison_cells(episodes),
         "comparison_marginals": _comparison_marginals(episodes),
-        "by_season": _by_label(episodes, "season", [str(season) for season in seasons]),
+        "by_season": by_season,
         "by_lead_band": _by_label(episodes, "lead_band", [label for _, _, label in LEAD_BANDS]),
         "by_time_band": _by_label(episodes, "time_band", [label for _, _, label in TIME_BANDS]),
         "cells": _cells(episodes, seasons),
