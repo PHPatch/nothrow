@@ -344,7 +344,7 @@ def test_slips_page_and_proof_copy_keep_scope_and_counts_clear():
     assert 'id="slip-kind-context"' in html
     assert 'name: "One down, Baron up"' in app
     assert "In all leagues, teams lost" in app
-    assert 'text: `${teamName}: they took Baron after ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths. Watch`' in core
+    assert '`${teamName}: they took Baron after ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths. Watch`' in core
     assert "Held up: with one player down" in app
     assert "Did not carry over" in app
     assert "Did not hold up: how often a team lets leads slip" in app
@@ -526,7 +526,8 @@ def test_nothrow_branding_is_used_on_lessons_browser_titles_and_print():
 
     assert "<title>NoThrow</title>" in html
     assert 'aria-label="NoThrow home">NoThrow</a>' in html
-    assert '<small id="brand-tagline" hidden>For League of Legends coaches: see how leads are lost, and what to practise.</small>' in html
+    assert '<small id="brand-tagline" hidden>For League of Legends coaches: see how leads are lost, and what to practice.</small>' in html
+    assert "practise" not in html.casefold()
     assert "document.title = `${state.team.name} ${browserPageNames[state.page]} - NoThrow`" in app
     assert 'elements.brandTagline.hidden = state.page !== "lessons"' in app
     assert '" NoThrow invented sample data."' in app
@@ -588,6 +589,17 @@ def test_lessons_episode_panels_and_next_opponent_cases_match_the_review():
     assert "${episode.date || \"Date not recorded\"} · Game ${gameNumber} vs ${matchOpponent}" in app
     assert "sliderMark.style.left = `${marker.labelCenter}px`" in app
     assert "episodeDetails," in app
+
+
+def test_lessons_watch_opens_first_prioritized_case_and_uses_plain_observation_copy():
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    assert 'id="lesson-subtitle" class="lesson-subtitle">You are ahead, Baron is up and your first player dies. Look at the next 20 seconds.</p>' in html
+    assert "const firstEpisode = orderedEpisodeCases(state.detail?.episodes || []).find" in app
+    assert "gameId: firstEpisode?.game_id" in app
+    assert "start: firstEpisode?.start" in app
+    assert "orderedEpisodeCases(filtered)" in app
 
 
 def test_replay_controls_support_smooth_speeds_and_single_native_space_toggle():
@@ -666,6 +678,7 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     assert "min-width: 880px" not in css and "overflow-x: clip" in css
     assert ".slip-kind-strip { display: flex; flex-wrap: wrap;" in css
     assert ".baron-headcount-panel { display: flex; flex-direction: column;" in css
+    assert ".lesson-baron-picture .baron-headcount-number { margin: 4px 0 2px; line-height: 1.1; }" in mobile
     assert "min-height: 220px" not in css and "max-height: 300px" not in css
     assert ".baron-headcount-number {" in css and "font-size: clamp(34px, 4vw, 52px);" in css
     assert "font-size: 40px;" in css

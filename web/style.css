@@ -331,6 +331,7 @@ button:hover { border-color: var(--accent); }
   .baron-player-mark { --mark-size: 11px; }
   .baron-headcount-title { font-size: 12px; }
   .baron-headcount-number { font-size: 34px; }
+  .lesson-baron-picture .baron-headcount-number { margin: 4px 0 2px; line-height: 1.1; }
   .baron-headcount-meaning { font-size: 11px; }
   .baron-headcount-detail { font-size: 10px; }
   .baron-headcount-barons { font-size: 10px; }

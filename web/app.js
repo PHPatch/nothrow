@@ -17,6 +17,7 @@ import {
   isReplayShortcutTarget,
   linePath,
   mapPoint,
+  orderedEpisodeCases,
   opponentSentence,
   printWithFallback,
   prioritizedEpisodeReplays,
@@ -87,10 +88,6 @@ function node(tag, className, text) {
 
 function number(value, digits = 1) {
   return new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(Number(value) || 0);
-}
-
-function gold(value) {
-  return `${number(value, 0)} gold`;
 }
 
 function publicTeamName(teamId, suppliedName, fallback = "Unknown team") {
@@ -470,8 +467,13 @@ function renderLessons() {
   elements.lessonFilmAction.replaceChildren();
   const secondDeaths = state.team.episode_summary?.by_group?.second || {};
   const action = episodeFilmAction(state.team.name, secondDeaths);
+  const firstEpisode = orderedEpisodeCases(state.detail?.episodes || []).find((episode) => episode.frames?.length);
   const link = node("a", "button-secondary", action.text);
-  link.href = addressFor("slips", state.team.team, null, { kind: "one-down" });
+  link.href = addressFor("slips", state.team.team, null, {
+    kind: "one-down",
+    gameId: firstEpisode?.game_id,
+    start: firstEpisode?.start,
+  });
   elements.lessonFilmAction.append(link);
   if (action.smallSample) elements.lessonFilmAction.append(node("small", "small-sample", "Small sample."));
 
@@ -773,12 +775,11 @@ function renderPractice() {
     for (const item of replayFilm) {
       const gameNumber = item.game === null || item.game === undefined ? "?" : number(item.game, 0);
       const group = item.group === "second" ? "A second one dies" : item.group === "traded" ? "You trade one back" : "Nobody else dies";
-      const outcome = item.outcome === "opponent" ? "They take Baron" : item.outcome === "leader" ? "You take Baron" : "No Baron take";
       const opponentName = publicTeamName(item.opponent, item.opponent_name, "another team");
-      const label = `${item.date || "Date not recorded"} · Game ${gameNumber} vs ${opponentName} · ${group} · ${outcome}`;
+      const label = `${item.date || "Date not recorded"} · Game ${gameNumber} vs ${opponentName} · ${group}`;
       const link = node("a", "practice-example-link");
       link.href = addressFor("slips", state.team.team, null, { kind: "one-down", gameId: item.game_id, start: item.start });
-      link.append(node("strong", "", label), node("span", "", "Watch replay"));
+      link.append(node("strong", "", label), node("span", "", episodeDetails(item)), node("span", "", "Watch replay"));
       elements.practiceBaronFilm.append(link);
     }
     const withoutReplay = film.filter((item) => !item.frames?.length).length;
@@ -919,7 +920,7 @@ function renderSlipList(selectDefault = false) {
   const filterKind = baronView || oneDownView ? "all" : state.kindFilter;
   const filtered = filterSlips(slips, filterKind, elements.lostFilter.checked)
     .filter((slip) => !elements.hasReplayFilter.checked || slip.frames?.length);
-  const visible = baronView || oneDownView ? replayFirstSlips(filtered) : recentFirstSlips(filtered);
+  const visible = oneDownView ? orderedEpisodeCases(filtered) : baronView ? replayFirstSlips(filtered) : recentFirstSlips(filtered);
   const displayed = visible.slice(0, state.listLimit);
   if (selectDefault || !displayed.includes(state.selectedSlip)) {
     const previousSlip = state.selectedSlip;

@@ -1,0 +1,8 @@
+Clicked through all 38 real teams in a browser: every replay plays. Last polish, tests first where there is logic.
+1. The Lessons button says "they took Baron after 3 of 10 second deaths. Watch" but opens the traded case, which is a good example. In the "One down, Baron up" list put the cases in this order: "second" where they took Baron (newest first), then traded where you took it, then the rest, newest first; the first one is opened. When the picked team has no lost Baron after a second death, the button says "Cloud9 Kia: 0 of 4 second deaths cost Baron. Watch their cases".
+2. Each row must say how it ended: "A second player died within 20 seconds. They took Baron." / "An opponent also died within 20 seconds. You took Baron." / "Nobody else died within 20 seconds. Nobody took Baron in the next minute."
+3. Phones, the small panels under "At any moment: count heads": the number overlaps the line below it. Give it room.
+4. The line under the title claims a cause: write "You are ahead, Baron is up and your first player dies. Look at the next 20 seconds." 
+5. American spelling: "practice", not "practise", everywhere people read.
+6. Remove unused variables that eslint reports.
+Add step 24 to docs/junie/README.md. Run all tests and eslint, rebuild the sample, don't commit.

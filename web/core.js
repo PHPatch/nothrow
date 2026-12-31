@@ -23,7 +23,9 @@ export function episodeFilmAction(teamName, secondDeaths) {
   const takes = Number(secondDeaths?.opponent_takes) || 0;
   const episodes = Number(secondDeaths?.episodes) || 0;
   return {
-    text: `${teamName}: they took Baron after ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths. Watch`,
+    text: takes
+      ? `${teamName}: they took Baron after ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths. Watch`
+      : `${teamName}: ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths cost Baron. Watch their cases`,
     smallSample: episodes < 30,
   };
 }
@@ -49,9 +51,17 @@ export function episodeDetails(episode) {
   const details = {
     second: "A second player died within 20 seconds.",
     traded: "An opponent also died within 20 seconds.",
-    alone: "No other player died within 20 seconds.",
+    alone: "Nobody else died within 20 seconds.",
   };
-  return details[episode?.group] || "Episode details are unavailable.";
+  const ending = {
+    opponent: "They took Baron.",
+    leader: "You took Baron.",
+    nobody: "Nobody took Baron in the next minute.",
+  };
+  const group = details[episode?.group];
+  return group && ending[episode?.outcome]
+    ? `${group} ${ending[episode.outcome]}`
+    : "Episode details are unavailable.";
 }
 
 export function episodeTakeLine(item, team, label) {
@@ -312,6 +322,15 @@ export function recentFirstSlips(slips) {
       || (Number(right.start) || 0) - (Number(left.start) || 0));
 }
 
+export function orderedEpisodeCases(episodes) {
+  const available = episodes || [];
+  const secondLosses = available.filter((episode) => episode.group === "second" && episode.outcome === "opponent");
+  const tradedWins = available.filter((episode) => episode.group === "traded" && episode.outcome === "leader");
+  const selected = new Set([...secondLosses, ...tradedWins]);
+  const rest = available.filter((episode) => !selected.has(episode));
+  return [...recentFirstSlips(secondLosses), ...recentFirstSlips(tradedWins), ...recentFirstSlips(rest)];
+}
+
 export function replayFirstSlips(slips) {
   return [...(slips || [])].sort((left, right) =>
     Number(Boolean(right.frames?.length)) - Number(Boolean(left.frames?.length))
@@ -516,7 +535,7 @@ export function aliveHeadcountCaption(frame, players = {}, teams = {}, firstTeam
     if (firstTeamId === null || firstTeamId === undefined) return 0;
     return Number(String(rightId) === String(firstTeamId)) - Number(String(leftId) === String(firstTeamId));
   });
-  return teamEntries.map(([teamId, team]) => {
+  return teamEntries.map(([teamId]) => {
     const roster = Object.entries(players || {}).filter(([, player]) => String(player.team) === String(teamId));
     const alive = roster.filter(([playerId]) => frame?.players?.[playerId]?.alive === true).length;
     return `${displayTeamName(teamId, teams)} ${alive} alive`;

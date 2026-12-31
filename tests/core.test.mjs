@@ -36,6 +36,7 @@ import {
   proofLedLossAnswer,
   practiceLeagueSentence,
   practiceRecommendation,
+  orderedEpisodeCases,
   recentFirstSlips,
   replayFirstSlips,
   recentOpponent,
@@ -73,6 +74,10 @@ test("picked-team second-death replay wording uses its own episode counts and ma
     text: "Cloud9 Kia: they took Baron after 3 of 10 second deaths. Watch",
     smallSample: true,
   });
+  assert.deepEqual(episodeFilmAction("Cloud9 Kia", { opponent_takes: 0, episodes: 4 }), {
+    text: "Cloud9 Kia: 0 of 4 second deaths cost Baron. Watch their cases",
+    smallSample: true,
+  });
   assert.notEqual(teamCounts.opponent_takes, leagueCounts.opponent_takes);
 });
 
@@ -108,11 +113,15 @@ test("one-down replay marker builder handles all three episode groups", () => {
   ]);
 });
 
-test("one-down episode details describe only the facts that define each group", () => {
-  assert.deepEqual(["second", "traded", "alone"].map((group) => episodeDetails({ group })), [
-    "A second player died within 20 seconds.",
-    "An opponent also died within 20 seconds.",
-    "No other player died within 20 seconds.",
+test("one-down episode details say what happened next without hindsight", () => {
+  assert.deepEqual([
+    { group: "second", outcome: "opponent" },
+    { group: "traded", outcome: "leader" },
+    { group: "alone", outcome: "nobody" },
+  ].map(episodeDetails), [
+    "A second player died within 20 seconds. They took Baron.",
+    "An opponent also died within 20 seconds. You took Baron.",
+    "Nobody else died within 20 seconds. Nobody took Baron in the next minute.",
   ]);
 });
 
@@ -137,6 +146,25 @@ test("film choice reserves room for a recent traded Baron answer after up to thr
 
   assert.deepEqual(prioritizedEpisodeReplays(episodes).map((item) => item.id), [
     "second-new", "second-middle", "second-old", "traded-answer",
+  ]);
+});
+
+test("one-down cases put second-death Baron losses first, then traded wins, then newest cases", () => {
+  const episode = (id, date, group, outcome) => ({ id, date, group, outcome });
+  const episodes = [
+    episode("old-alone", "2025-01-01", "alone", "nobody"),
+    episode("second-old", "2025-01-02", "second", "opponent"),
+    episode("second-new", "2025-01-04", "second", "opponent"),
+    episode("second-middle", "2025-01-03", "second", "opponent"),
+    episode("second-other", "2025-01-06", "second", "leader"),
+    episode("traded-answer", "2025-01-05", "traded", "leader"),
+    episode("traded-other", "2025-01-07", "traded", "opponent"),
+    episode("latest-alone", "2025-01-08", "alone", "opponent"),
+  ];
+
+  assert.deepEqual(orderedEpisodeCases(episodes).map((item) => item.id), [
+    "second-new", "second-middle", "second-old", "traded-answer",
+    "latest-alone", "traded-other", "second-other", "old-alone",
   ]);
 });
 
@@ -552,7 +580,7 @@ test("slip kinds use coach-facing labels instead of internal category names", ()
   assert.equal(slipKindLabel("baron-down"), "Baron, a player down");
 });
 
-test("eslint no-undef checks every web JavaScript file", {
+test("eslint no-undef and no-unused-vars check every web JavaScript file", {
   skip: existsSync(eslintEntry) ? false : "eslint is not installed; run npm install to enable this check",
 }, () => {
   const files = readdirSync(`${root}/web`)
@@ -564,6 +592,7 @@ test("eslint no-undef checks every web JavaScript file", {
     "--env", "browser,es2022",
     "--parser-options", '{"ecmaVersion":"latest","sourceType":"module"}',
     "--rule", "no-undef:error",
+    "--rule", "no-unused-vars:error",
     ...files,
   ], { cwd: root, encoding: "utf8" });
 
