@@ -20,10 +20,9 @@ How often teams let leads slip, and the kinds of slip, did not carry over betwee
 
 ## How JetBrains Junie built it
 
-1. Read the match feeds and made an invented sample.
-2. Added slip detection, replay pages, team film tools, and the Baron head-count comparison.
-3. Fixed the faults that review on the real matches found. The real matches were never given to Junie; review and real-data checks were done outside it.
-4. Recorded the prompts, findings, and corrections in [the Junie project history](docs/junie/README.md).
+JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. Every step was checked outside Junie on the real matches, and the faults went back as the next task.
+
+See [How it was built](web/index.html#built) for the stages and the number of written steps and test cases counted from the repository at build time. This sample build lists 26 written steps and 140 automated test cases. The prompts and review notes are in [the Junie project history](docs/junie/README.md).
 
 ## Run the invented sample
 

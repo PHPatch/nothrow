@@ -1,0 +1,9 @@
+A new page, last in the menu: "How it was built". The contest is about JetBrains tools and the app never says that JetBrains Junie wrote it. Plain words, no boasting, everything true and checkable in docs/junie and the git log.
+
+1. First line: "JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. Every step was checked outside Junie on the real matches, and the faults went back as the next task."
+2. "What Junie never saw": the real matches. It worked with invented matches it wrote itself; real data was only used outside, under the data licence.
+3. A table of the steps, grouped into five or six stages, each with: what was asked, what the check found, what changed because of it. Choose the most telling real cases, among them: the first main lesson used hindsight and was thrown out (step 12); an odds ratio was called "times as often" (step 14); a sentence said "while four against five" when that was true in only 23 of 57 cases (step 17); the second-death lesson, with groups fixed before Barons are counted (step 19); step 21 broke the main button and the Proof page, and what test now guards against each (steps 23 and 25).
+4. "How a match becomes a lesson": feed, normalized match, cases, checks, pages: a simple drawn row of five boxes with one line each.
+5. Numbers from the repo at build time, not typed by hand: number of steps, number of tests.
+Phone: the menu now has six items; it must not overflow at 360 px (let it scroll sideways inside its own row, with the chosen item in view). Printing prints the Film session only.
+README.md: update the numbers and add a link to this page. Add step 26 to docs/junie/README.md. Run all tests and eslint, rebuild the sample, don't commit.

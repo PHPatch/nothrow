@@ -1,4 +1,5 @@
 import argparse
+import ast
 import json
 import re
 import tempfile
@@ -429,6 +430,22 @@ def _encode(data):
     return (json.dumps(data, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n").encode("utf-8")
 
 
+def _project_stats():
+    docs_directory = ROOT / "docs" / "junie"
+    tests_directory = ROOT / "tests"
+    steps = sum(bool(re.fullmatch(r"p\d+\.txt", path.name)) for path in docs_directory.iterdir())
+    python_tests = sum(
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_")
+        for path in tests_directory.glob("test_*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+    )
+    node_tests = sum(
+        len(re.findall(r"(?m)^\s*test\s*\(", path.read_text(encoding="utf-8")))
+        for path in tests_directory.glob("*.mjs")
+    )
+    return {"steps": steps, "tests": python_tests + node_tests}
+
+
 def build_data(games, output_directory, minimum_games_led=10, replays=None, invented=False, resamples=None):
     """Write the static index and team data for the web app."""
     if resamples is not None and (not isinstance(resamples, int) or resamples < 1):
@@ -618,6 +635,7 @@ def build_data(games, output_directory, minimum_games_led=10, replays=None, inve
             "lead_slips": _lead_slip_cells(games),
         },
         "invented": invented,
+        "project_stats": _project_stats(),
     }
     index_path = output / "index.json"
     index_path.write_bytes(_encode(index))

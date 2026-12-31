@@ -21,6 +21,7 @@
         <a id="practice-nav" href="#practice">Film session</a>
         <a id="opponent-nav" href="#opponent">Next opponent</a>
         <a id="proof-nav" href="#proof">Proof</a>
+        <a id="built-nav" href="#built">How it was built</a>
       </nav>
     </header>
 
@@ -281,6 +282,73 @@
             <li>The middle 95% range shows how much the answer moves with the split; it is not a confidence interval.</li>
           </ul>
         </section>
+      </section>
+
+      <section id="built-page" class="page-view built-page" aria-labelledby="page-title" hidden>
+        <p class="built-intro">JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. Every step was checked outside Junie on the real matches, and the faults went back as the next task.</p>
+        <section aria-labelledby="built-never-saw-title">
+          <h2 id="built-never-saw-title">What Junie never saw</h2>
+          <p>Junie never saw the real matches. It worked with invented matches it made itself. Real match data was used only outside Junie, under the data licence.</p>
+        </section>
+        <section aria-labelledby="built-steps-title">
+          <h2 id="built-steps-title">Six stages, with checks and changes</h2>
+          <div class="built-history-wrap">
+            <table class="built-history">
+              <thead>
+                <tr><th scope="col">Stage</th><th scope="col">What was asked</th><th scope="col">What the check found</th><th scope="col">What changed</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Steps 1–5<br>First app</th>
+                  <td>Read match feeds, make an invented sample, and build replay and team pages.</td>
+                  <td>Review found missing starting positions, stale replay states, and claims the evidence could not support.</td>
+                  <td>Fixed feed handling and replay faults; replaced team forecasts with league-wide observations.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Steps 6–10<br>Review</th>
+                  <td>Review the code and pages, then check them against real matches on desktop and phone.</td>
+                  <td>Checks found slow processing, replay gaps, clipped phone layouts, and weak or unsupported wording.</td>
+                  <td>Fixed the reported faults and made the measured scope and limits clearer.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Steps 11–14<br>First lesson</th>
+                  <td>Check split sensitivity, replace the main lesson, and adjust the Baron comparison.</td>
+                  <td>Step 12’s first lesson used hindsight: it depended on a later objective take. Step 14 called an odds ratio “times as often.”</td>
+                  <td>Dropped the hindsight lesson and used head counts; changed the adjusted comparison to the risk ratio, 2.8.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Steps 15–18<br>Baron checks</th>
+                  <td>Check replay data, Baron samples, counts, and the words on each page.</td>
+                  <td>Step 17’s “while four against five” described the take itself, but only 23 of 57 takes were still four against five.</td>
+                  <td>Named the earlier sampled moment separately from the later take, and counted distinct Barons apart from moments.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Steps 19–21<br>Second death</th>
+                  <td>Build second-death episodes and add their summaries, film, and Proof data.</td>
+                  <td>Review required groups to be set in the first 20 seconds, before Baron outcomes. Step 21 broke the main Watch button and dropped data Proof needed.</td>
+                  <td>Fixed the episode groups before counting outcomes. The button and Proof faults were recorded for the next checks.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Steps 22–26<br>Corrections</th>
+                  <td>Rename the app, repair the reported pages, add guards, and document the build.</td>
+                  <td>Step 23 caught the missing Watch helper with eslint and a replay test; step 25’s page checks caught missing Proof data.</td>
+                  <td>Added the checks, restored Proof’s data, and added this page to make the written-task history readable.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section aria-labelledby="built-flow-title">
+          <h2 id="built-flow-title">How a match becomes a lesson</h2>
+          <ol class="build-flow">
+            <li><strong>Feed</strong><span>A series file is read one game at a time.</span></li>
+            <li><strong>Normalized match</strong><span>Players, teams, events, time, and gold use one shape.</span></li>
+            <li><strong>Cases</strong><span>Code marks leads, deaths, Baron windows, and replays.</span></li>
+            <li><strong>Checks</strong><span>Invented tests and outside real-data reviews check the counts.</span></li>
+            <li><strong>Pages</strong><span>Built data supplies lesson counts, tables, and film.</span></li>
+          </ol>
+        </section>
+        <p id="built-project-stats" class="built-project-stats" aria-live="polite"></p>
       </section>
     </main>
     <footer class="site-footer">NoThrow isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Match data provided by GRID. Not affiliated with Cloud9, JetBrains or GRID.</footer>

@@ -432,7 +432,7 @@ export function opponentSentence(opponent, league) {
 export function addressFor(page, teamId, opponentId = null, slip = null) {
   const team = encodeURIComponent(String(teamId ?? ""));
   let address;
-  if (page === "proof" || page === "lessons" || page === "practice") address = `#${page}/${team}`;
+  if (["proof", "lessons", "practice", "built"].includes(page)) address = `#${page}/${team}`;
   if (page === "opponent") {
     address = `#opponent/${team}${opponentId === null ? "" : `/${encodeURIComponent(String(opponentId))}`}`;
   }
@@ -450,7 +450,7 @@ export function addressFor(page, teamId, opponentId = null, slip = null) {
 export function parseAddress(hash) {
   const [path, queryText = ""] = String(hash || "").replace(/^#/, "").split("?", 2);
   const [pageName, ...parts] = path.split("/");
-  const page = ["lessons", "slips", "practice", "opponent", "proof"].includes(pageName) ? pageName : "lessons";
+  const page = ["lessons", "slips", "practice", "opponent", "proof", "built"].includes(pageName) ? pageName : "lessons";
   const decode = (value) => {
     try {
       return value ? decodeURIComponent(value) : null;

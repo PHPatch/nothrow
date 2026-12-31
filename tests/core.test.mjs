@@ -491,6 +491,10 @@ test("addresses preserve page, team, opponent, and encoded ids", () => {
   assert.deepEqual(parseAddress("#proof/team%20north"), {
     page: "proof", team: "team north", opponent: null, kind: null, gameId: null, start: null,
   });
+  assert.equal(addressFor("built", "team north"), "#built/team%20north");
+  assert.deepEqual(parseAddress("#built/team%20north"), {
+    page: "built", team: "team north", opponent: null, kind: null, gameId: null, start: null,
+  });
   assert.equal(addressFor("lessons", "team north"), "#lessons/team%20north");
   assert.equal(addressFor("slips", "team north", null, { kind: "fight" }), "#slips/team%20north?kind=fight");
   assert.deepEqual(parseAddress("#slips/team%20north?kind=fight&game_id=g%2F1&start=1080"), {

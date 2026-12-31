@@ -40,7 +40,7 @@ const $ = (selector) => document.querySelector(selector);
 const elements = {
   main: $("main"), loading: $("#loading-status"), sampleNotice: $("#sample-notice"), error: $("#load-error"), picker: $("#team-picker"),
   pageTitle: $("#page-title"), brandTagline: $("#brand-tagline"), lessonsNav: $("#lessons-nav"), slipsNav: $("#slips-nav"), practiceNav: $("#practice-nav"), opponentNav: $("#opponent-nav"),
-  proofNav: $("#proof-nav"), lessonsPage: $("#lessons-page"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"),
+  proofNav: $("#proof-nav"), builtNav: $("#built-nav"), lessonsPage: $("#lessons-page"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"), builtPage: $("#built-page"), builtStats: $("#built-project-stats"),
   lessonsHeadline: $("#lessons-headline"), lessonBaronPicture: $("#lesson-baron-picture"),
   lessonEpisodePicture: $("#lesson-episode-picture"), lessonScope: $("#lesson-scope"),
   lessonEpisodeSummary: $("#lesson-episode-summary"), lessonEpisodeNote: $("#lesson-episode-note"),
@@ -244,12 +244,19 @@ function renderPages() {
     practice: { title: "Film session", element: elements.practicePage, nav: elements.practiceNav },
     opponent: { title: "Next opponent", element: elements.opponentPage, nav: elements.opponentNav },
     proof: { title: "What held up, and what didn't", element: elements.proofPage, nav: elements.proofNav },
+    built: { title: "How it was built", element: elements.builtPage, nav: elements.builtNav },
   };
   for (const [name, page] of Object.entries(pages)) {
     const active = name === state.page;
     page.element.hidden = !active;
-    if (active) page.nav.setAttribute("aria-current", "page");
-    else page.nav.removeAttribute("aria-current");
+    if (active) {
+      page.nav.setAttribute("aria-current", "page");
+      const nav = page.nav.closest("nav");
+      const itemBounds = page.nav.getBoundingClientRect();
+      const navBounds = nav.getBoundingClientRect();
+      if (itemBounds.left < navBounds.left) nav.scrollLeft += itemBounds.left - navBounds.left;
+      else if (itemBounds.right > navBounds.right) nav.scrollLeft += itemBounds.right - navBounds.right;
+    } else page.nav.removeAttribute("aria-current");
     page.nav.href = addressFor(name, state.team.team, name === "opponent" ? state.opponentId : null);
   }
   elements.pageTitle.textContent = pages[state.page].title;
@@ -262,8 +269,13 @@ function renderPages() {
     practice: "film session",
     opponent: "next opponent",
     proof: "proof",
+    built: "how it was built",
   };
   document.title = `${state.team.name} ${browserPageNames[state.page]} - NoThrow`;
+  const projectStats = state.index.project_stats;
+  elements.builtStats.textContent = projectStats
+    ? `At this build: ${number(projectStats.steps, 0)} documented steps and ${number(projectStats.tests, 0)} automated test cases in the repository.`
+    : "Build counts are not included in this data file.";
   elements.picker.value = state.team.team;
   renderLessons();
   renderSlipKindStrip();

@@ -1,3 +1,4 @@
+import ast
 import json
 import re
 import subprocess
@@ -31,6 +32,21 @@ def _sample_games(directory):
     return [game for path in sorted(feeds.glob("*.jsonl")) for game in read_series(path)]
 
 
+def _project_stats_from_sources():
+    docs = ROOT / "docs" / "junie"
+    steps = sum(bool(re.fullmatch(r"p\d+\.txt", path.name)) for path in docs.iterdir())
+    python_tests = sum(
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_")
+        for path in (ROOT / "tests").glob("test_*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+    )
+    node_tests = sum(
+        len(re.findall(r"(?m)^\s*test\s*\(", path.read_text(encoding="utf-8")))
+        for path in (ROOT / "tests").glob("*.mjs")
+    )
+    return {"steps": steps, "tests": python_tests + node_tests}
+
+
 def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
     games = _sample_games(tmp_path)
     output = tmp_path / "web" / "sample"
@@ -45,6 +61,7 @@ def test_build_sample_index_and_replay_files(tmp_path, monkeypatch):
     index = build_data(games, output, minimum_games_led=5, invented=True, resamples=PROOF_RESAMPLES)
 
     assert index["invented"] is True
+    assert index["project_stats"] == _project_stats_from_sources()
     assert set(index["league"]) == {"games_led", "led_lost", "rate", "kind_outcomes"}
     assert index["proof"]["shuffles"] == PROOF_RESAMPLES
     assert index["proof"]["random_splits"] == PROOF_RESAMPLES
@@ -738,7 +755,8 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     assert 'id="slip-kind-strip"' in html
     assert 'id="lesson-episode-table"' in html
     assert ".site-header { min-height: 64px; flex-wrap: wrap;" in mobile
-    assert ".site-header nav { flex: 1 0 100%; justify-content: space-between;" in mobile
+    assert ".site-header nav { flex: 1 1 100%; width: 100%; justify-content: flex-start;" in mobile
+    assert "overflow-x: auto" in css and "white-space: nowrap" in css
     assert 'id="lessons-nav" href="#lessons" aria-current="page">Lessons' in html
     assert 'id="opponent-slips"' in html
     assert 'id="lesson-slip-table"' in html
@@ -748,3 +766,23 @@ def test_target_mobile_breakpoints_stack_overview_and_navigation():
     core = (ROOT / "web" / "core.js").read_text(encoding="utf-8")
     assert "they took Baron after" in core
     assert "Small sample." in app
+
+
+def test_build_history_page_has_repo_counts_scrollable_navigation_and_film_only_print():
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    mobile = css.split("@media (max-width: 560px) {", 1)[1].split("\n}", 1)[0]
+    printed = css.split("@media print {", 1)[1].split("\n}", 1)[0]
+
+    assert '<a id="built-nav" href="#built">How it was built</a>' in html
+    assert html.count('id="lessons-nav"') + html.count('id="slips-nav"') + html.count('id="practice-nav"') + html.count('id="opponent-nav"') + html.count('id="proof-nav"') + html.count('id="built-nav"') == 6
+    assert "JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. Every step was checked outside Junie on the real matches, and the faults went back as the next task." in html
+    assert "What Junie never saw" in html and "Junie never saw the real matches." in html
+    assert "23 of 57 takes" in html and "first 20 seconds, before Baron outcomes" in html
+    assert html.count("<li><strong>") == 5
+    assert "projectStats.steps" in app and "projectStats.tests" in app
+    assert "nav.scrollLeft" in app
+    assert "overflow-x: auto" in css and ".site-header nav { flex: 1 1 100%; width: 100%; justify-content: flex-start;" in mobile
+    assert "#built-page { display: none !important; }" in printed
+    assert "#practice-page { display: block !important;" in printed
