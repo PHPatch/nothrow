@@ -2,11 +2,13 @@ import {
   addressFor,
   describeMapPlayers,
   filterSlips,
+  formatRate,
   formatTime,
   isLatestRequest,
   isReplayShortcutTarget,
   ledGameBuckets,
   linePath,
+  mapPoint,
   opponentSentence,
   periodRate,
   practiceRecommendation,
@@ -14,6 +16,9 @@ import {
   resolveAddress,
   slipKindLabel,
   summarySentence,
+  separatePoints,
+  towerPositions,
+  visibleTowerIds,
 } from "./core.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -22,7 +27,7 @@ const elements = {
   pageTitle: $("#page-title"), slipsNav: $("#slips-nav"), practiceNav: $("#practice-nav"), opponentNav: $("#opponent-nav"),
   proofNav: $("#proof-nav"), slipsPage: $("#slips-page"), practicePage: $("#practice-page"), opponentPage: $("#opponent-page"), proofPage: $("#proof-page"),
   summary: $("#team-summary"), rates: $("#rate-comparison"), buckets: $("#led-game-buckets"),
-  replayContext: $("#replay-context"), map: $("#game-map"), players: $("#map-players"), mapDescription: $("#map-player-summary"),
+  replayContext: $("#replay-context"), map: $("#game-map"), players: $("#map-players"), towers: $("#map-towers"), mapDescription: $("#map-player-summary"),
   replayEmpty: $("#replay-empty"), chartWrap: $("#lead-chart-wrap"), leadLine: $("#lead-line"),
   leadDot: $("#lead-dot"), leadValue: $("#lead-value"), caption: $("#replay-caption"),
   controls: $("#replay-controls"), play: $("#play-button"), slider: $("#replay-slider"),
@@ -43,7 +48,7 @@ const elements = {
 
 const state = {
   source: "data", index: null, team: null, detail: null, selectedSlip: null,
-  page: "slips", opponentId: null, frameIndex: 0, speed: 1, timer: null, detailRequest: 0,
+  page: "slips", opponentId: null, frameIndex: 0, speed: 1, timer: null, detailRequest: 0, listLimit: 10,
 };
 
 function node(tag, className, text) {
@@ -91,8 +96,8 @@ async function loadIndex() {
   }
   elements.sampleNotice.hidden = !(state.source === "sample" || state.index.invented);
   elements.picker.replaceChildren();
-  for (const team of state.index.teams || []) {
-    const option = node("option", "", `${team.name} · rank ${team.rank}`);
+  for (const team of [...(state.index.teams || [])].sort((left, right) => left.name.localeCompare(right.name))) {
+    const option = node("option", "", team.name);
     option.value = team.team;
     elements.picker.append(option);
   }
@@ -142,6 +147,7 @@ async function chooseTeam(teamId) {
   setLoading(false);
   state.selectedSlip = null;
   state.frameIndex = 0;
+  state.listLimit = 10;
   renderOverview();
   renderSlipList(true);
   renderPages();
@@ -186,12 +192,12 @@ function proofPercent(value) {
 
 function proofResultText(question, teamCount) {
   if (!question || question.p === null || question.p === undefined) {
-    const reason = teamCount ? `There was not enough variation to test across ${teamCount} teams.` : "There were not enough eligible teams to test this.";
+    const reason = teamCount ? `There was not enough variation to test across ${number(teamCount, 0)} teams.` : "There were not enough eligible teams to test this.";
     return `${question?.answer || "We could not show it"}. ${reason}`;
   }
   const correlation = Number(question.correlation);
   const r = Number.isFinite(correlation) ? correlation.toFixed(2) : "not available";
-  return `${question.answer}. Across ${teamCount} teams, correlation was ${r}; permutation p = ${Number(question.p).toFixed(4)}.`;
+  return `${question.answer}. Across ${number(teamCount, 0)} teams, correlation was ${r}; permutation p = ${Number(question.p).toFixed(4)}.`;
 }
 
 function proofKindName(kind) {
@@ -260,7 +266,7 @@ function renderProof() {
   ];
   elements.proofAnswer.textContent = statements.join(" ");
   elements.proofSampleNote.textContent = teamCount
-    ? `This split includes ${teamCount} teams with at least ${proof.minimum_led_games} led games overall and ${proof.minimum_half_led_games} in each half.`
+    ? `This split includes ${number(teamCount, 0)} teams with at least ${number(proof.minimum_led_games, 0)} led games overall and ${number(proof.minimum_half_led_games, 0)} in each half.`
     : "There are not enough teams with led games in both halves to test carryover.";
   elements.proofRateAnswer.textContent = proofResultText(proof.rate, teamCount);
   elements.proofLossAnswer.textContent = proofResultText(proof.led_loss, teamCount);
@@ -276,7 +282,7 @@ function renderProof() {
   if (!practical?.available) {
     elements.proofPractical.textContent = "There are not enough eligible teams to compare the highest-rate third with the lowest-rate third.";
   } else {
-    const describe = (label, group) => `${label} (${group.team_names.join(", ")}) lost ${group.led_lost} of ${group.games_led} led games (${proofPercent(group.share)}).`;
+    const describe = (label, group) => `${label} (${group.team_names.join(", ")}) lost ${number(group.led_lost, 0)} of ${number(group.games_led, 0)} led games (${proofPercent(group.share)}).`;
     elements.proofPractical.textContent = `${describe("Highest earlier slip-rate third", practical.high)} ${describe("Lowest earlier slip-rate third", practical.low)}`;
   }
 
@@ -285,7 +291,7 @@ function renderProof() {
   elements.proofBuckets.replaceChildren();
   for (const item of proof.slip_buckets || []) {
     const row = node("div", "proof-bucket");
-    const won = item.share_won === null ? "No led games in this group." : `${item.won} of ${item.games} won (${proofPercent(item.share_won)}).`;
+    const won = item.share_won === null ? "No led games in this group." : `${number(item.won, 0)} of ${number(item.games, 0)} won (${proofPercent(item.share_won)}).`;
     row.append(node("strong", "", `${item.bucket} ${item.bucket === "1" ? "slip" : "slips"}`), node("span", "", won));
     elements.proofBuckets.append(row);
   }
@@ -323,7 +329,7 @@ function renderPractice() {
   if (!state.detail || !state.team) return;
   const slips = state.detail.slips || [];
   const recommendation = practiceRecommendation(slips);
-  elements.practiceSummary.textContent = `${state.team.name} · ${slips.length} ${slips.length === 1 ? "slip" : "slips"} in the data.`;
+  elements.practiceSummary.textContent = `${state.team.name} · ${number(slips.length, 0)} ${slips.length === 1 ? "slip" : "slips"} in the data.`;
   elements.practicePicked.hidden = !recommendation.enough;
   elements.practiceInsufficient.hidden = recommendation.enough;
   const source = state.source === "sample" || state.index.invented ? "invented" : "real";
@@ -337,14 +343,15 @@ function renderPractice() {
       elements.practiceKinds.append(node("li", "", "No slips were found for this team."));
     }
     for (const kind of recommendation.kinds) {
-      elements.practiceKinds.append(node("li", "", `${slipKindLabel(kind.kind)} · ${kind.count} ${kind.count === 1 ? "slip" : "slips"} · ${gold(kind.gold)}`));
+      elements.practiceKinds.append(node("li", "", `${slipKindLabel(kind.kind)} · ${number(kind.count, 0)} ${kind.count === 1 ? "slip" : "slips"} · ${gold(kind.gold)}`));
     }
     return;
   }
-  elements.practiceKindSummary.textContent = `${slipKindLabel(recommendation.kind)} cost ${gold(recommendation.gold)} across ${recommendation.count} ${recommendation.count === 1 ? "slip" : "slips"}.`;
+  elements.practiceKindSummary.textContent = `${slipKindLabel(recommendation.kind)} cost ${gold(recommendation.gold)} across ${number(recommendation.count, 0)} ${recommendation.count === 1 ? "slip" : "slips"}.`;
   for (const slip of recommendation.examples) {
     const example = node("li", "practice-example");
-    const game = `Game ${slip.game ?? "?"}${slip.opponent ? ` vs ${slip.opponent}` : ""}`;
+    const gameNumber = slip.game === null || slip.game === undefined ? "?" : number(slip.game, 0);
+    const game = `Game ${gameNumber}${slip.opponent ? ` vs ${slip.opponent}` : ""}`;
     example.append(node("strong", "", `${game} · ${formatTime(slip.start)}`));
     example.append(node("span", "", slip.text || detailsFor(slip)));
     elements.practiceExamples.append(example);
@@ -384,7 +391,7 @@ function renderOpponent() {
     const leadMinutes = Number(team.lead_minutes) || 0;
     column.append(
       node("h2", "", team.name),
-      node("p", "opponent-rate", `${number(rate, 1)} slips per 10 lead minutes`),
+      node("p", "opponent-rate", `${formatRate(rate)} slips per 10 lead minutes`),
       node("p", "", `${number(slips, 0)} ${slips === 1 ? "slip" : "slips"} across ${number(leadMinutes, 1)} lead minutes.`),
       node("p", "", `Lost ${number(team.led_lost, 0)} of ${number(team.games_led, 0)} games it led.`),
     );
@@ -406,7 +413,7 @@ function renderOpponent() {
       node("span", "period-count", `${number(slips, 0)} ${slips === 1 ? "slip" : "slips"}`),
       node("span", "period-rate", rate === null
         ? `Too few lead minutes for a rate (${number(minutes, 1)} lead minutes).`
-        : `${number(minutes, 1)} lead minutes · ${number(rate, 1)} slips per 10 lead minutes`),
+        : `${number(minutes, 1)} lead minutes · ${formatRate(rate)} slips per 10 lead minutes`),
     );
     elements.opponentPeriods.append(row);
   });
@@ -428,7 +435,7 @@ function renderOverview() {
     fill.style.width = `${Math.max(0, (Number(row.rate) || 0) / maximum * 100)}%`;
     track.append(fill);
     const slipCount = Number(row.slips) || 0;
-    const figure = node("span", "rate-figure", `${number(slipCount, 0)} ${slipCount === 1 ? "slip" : "slips"} / ${number(row.lead_minutes, 1)} lead min · ${number(row.rate, 1)} per 10 min`);
+    const figure = node("span", "rate-figure", `${number(slipCount, 0)} ${slipCount === 1 ? "slip" : "slips"} / ${number(row.lead_minutes, 1)} lead min · ${formatRate(row.rate)} per 10 min`);
     line.append(label, track, figure);
     elements.rates.append(line);
   }
@@ -437,8 +444,8 @@ function renderOverview() {
     const bucket = node("div", "bucket");
     bucket.append(
       node("span", "bucket-label", `${item.bucket} ${item.bucket === "1" ? "slip" : "slips"}`),
-      node("strong", "bucket-count", String(item.count)),
-      node("span", "bucket-outcome", `${item.won} won · ${item.lost} lost`),
+      node("strong", "bucket-count", number(item.count, 0)),
+      node("span", "bucket-outcome", `${number(item.won, 0)} won · ${number(item.lost, 0)} lost`),
     );
     elements.buckets.append(bucket);
   }
@@ -449,29 +456,32 @@ function titleCase(value) {
 }
 
 function detailsFor(slip) {
-  const deaths = slip.deaths?.length || 0;
-  const taken = [...new Set((slip.taken || []).map((event) => titleCase(event.kind)))];
-  const reasons = [];
-  if (deaths) reasons.push(`${deaths} ${deaths === 1 ? "death" : "deaths"}`);
-  if (taken.length) reasons.push(taken.join(", "));
-  return `${gold(slip.lead_before)} → ${gold(slip.lead_after)} · lost ${gold(slip.lost)} · ${slipKindLabel(slip.kind)}${reasons.length ? ` · ${reasons.join(" · ")}` : ""}`;
+  const describe = (value) => {
+    const lead = Number(value) || 0;
+    return lead === 0 ? "even" : `${number(Math.abs(lead), 0)} gold ${lead < 0 ? "behind" : "ahead"}`;
+  };
+  return `From ${describe(slip.lead_before)} to ${describe(slip.lead_after)}. Lost ${number(slip.lost, 0)} gold in 90 seconds.`;
 }
 
 function renderSlipList(selectDefault = false) {
   const slips = state.detail?.slips || [];
-  const visible = filterSlips(slips, elements.kindFilter.value, elements.lostFilter.checked);
-  if (selectDefault || !visible.includes(state.selectedSlip)) {
+  const visible = filterSlips(slips, elements.kindFilter.value, elements.lostFilter.checked).sort((left, right) =>
+    String(right.date || "").localeCompare(String(left.date || ""))
+      || (Number(right.game) || 0) - (Number(left.game) || 0)
+      || (Number(right.start) || 0) - (Number(left.start) || 0));
+  const displayed = visible.slice(0, state.listLimit);
+  if (selectDefault || !displayed.includes(state.selectedSlip)) {
     const previousSlip = state.selectedSlip;
-    state.selectedSlip = visible.find((slip) => slip.frames?.length) || visible[0] || null;
+    state.selectedSlip = displayed.find((slip) => slip.frames?.length) || displayed[0] || null;
     state.frameIndex = 0;
     if (previousSlip !== state.selectedSlip) pause();
   }
-  elements.count.textContent = `${visible.length} of ${slips.length} slips`;
+  elements.count.textContent = `${number(Math.min(state.listLimit, visible.length), 0)} of ${number(slips.length, 0)} slips`;
   elements.list.replaceChildren();
   if (!visible.length) {
     elements.list.append(node("p", "no-slips", slips.length ? "No slips match these filters." : "No slips were found for this team."));
   } else {
-    for (const slip of visible) {
+    for (const slip of displayed) {
       const button = node("button", "slip-entry");
       button.type = "button";
       button.setAttribute("aria-pressed", String(slip === state.selectedSlip));
@@ -480,12 +490,12 @@ function renderSlipList(selectDefault = false) {
         node("strong", "", `${formatTime(slip.start)} vs ${slip.opponent}`),
         node("span", "", slip.won ? "Won" : "Lost"),
       );
-      const metadata = [slip.date || "Date not recorded", `Game ${slip.game ?? "?"}`, `${titleCase(slip.side)} side`];
-      if (slip.event) metadata.push(`Event ${slip.event}`);
+      const gameNumber = slip.game === null || slip.game === undefined ? "?" : number(slip.game, 0);
+      const metadata = [slip.date || "Date not recorded", `Game ${gameNumber}`, `${titleCase(slip.side)} side`];
+      if (slip.event) metadata.push(`${slip.event}${slip.stage ? `, ${slip.stage}` : ""}`);
       button.append(
         heading,
         node("p", "slip-meta", metadata.join(" · ")),
-        node("p", "slip-detail", detailsFor(slip)),
         node("p", "", slip.text || "Lead dropped by 1,500 gold or more."),
       );
       button.addEventListener("click", () => {
@@ -495,6 +505,15 @@ function renderSlipList(selectDefault = false) {
         renderSlipList();
       });
       elements.list.append(button);
+    }
+    if (visible.length > state.listLimit) {
+      const more = node("button", "show-more", "Show more");
+      more.type = "button";
+      more.addEventListener("click", () => {
+        state.listLimit += 10;
+        renderSlipList();
+      });
+      elements.list.append(more);
     }
   }
   renderReplay();
@@ -522,13 +541,6 @@ function leadAtFrame(frame, slip) {
   return Number.isFinite(ourGold) && Number.isFinite(otherGold) ? ourGold - otherGold : null;
 }
 
-function mapPoint(x, y) {
-  return {
-    x: 28 + (Number(x) - 300) / (16000 - 300) * 584,
-    y: 612 - (Number(y) - 200) / (16000 - 200) * 584,
-  };
-}
-
 function svgElement(tag, attributes = {}) {
   const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
@@ -541,6 +553,7 @@ function renderPlayers(frame, slip) {
   const context = gameContext(slip);
   const players = context.players || {};
   elements.mapDescription.textContent = describeMapPlayers(frame, players, context.teams || {}, studiedTeam);
+  const mapped = [];
   for (const [playerId, position] of Object.entries(frame.players || {})) {
     const player = players[playerId];
     if (!player) continue;
@@ -550,7 +563,11 @@ function renderPlayers(frame, slip) {
       if (death) coordinates = death.at;
     }
     if (!Number.isFinite(coordinates?.x) || !Number.isFinite(coordinates?.y)) continue;
-    const point = mapPoint(coordinates.x, coordinates.y);
+    mapped.push({ playerId, player, position, point: mapPoint(coordinates.x, coordinates.y) });
+  }
+  const points = separatePoints(mapped.map(({ point }) => point));
+  mapped.forEach(({ player, position }, index) => {
+    const point = points[index];
     const group = svgElement("g", { "aria-label": `${player.name || player.champion || "Player"}${position.alive === false ? ", dead" : ""}` });
     const studied = String(player.team) === studiedTeam;
     if (position.alive === false) {
@@ -561,20 +578,41 @@ function renderPlayers(frame, slip) {
     } else {
       const classes = `player-shape player-${player.side === "blue" ? "blue" : "red"}${studied ? " studied" : ""}`;
       const shape = player.side === "blue"
-        ? svgElement("circle", { cx: point.x, cy: point.y, r: 19, class: classes })
-        : svgElement("polygon", { points: `${point.x},${point.y - 22} ${point.x + 22},${point.y} ${point.x},${point.y + 22} ${point.x - 22},${point.y}`, class: classes });
+        ? svgElement("circle", { cx: point.x, cy: point.y, r: 22, class: classes })
+        : svgElement("polygon", { points: `${point.x},${point.y - 26} ${point.x + 26},${point.y} ${point.x},${point.y + 26} ${point.x - 26},${point.y}`, class: classes });
       const initials = svgElement("text", { x: point.x, y: point.y, class: "player-initials" });
       initials.textContent = String(player.champion || player.name || "?").slice(0, 2);
       group.append(shape, initials);
     }
     elements.players.append(group);
+  });
+}
+
+function renderTowers(frame, slip) {
+  const context = gameContext(slip);
+  const towers = towerPositions();
+  const visible = new Set(visibleTowerIds(towers, context.towers, frame.t));
+  elements.towers.replaceChildren();
+  for (const tower of towers) {
+    if (!visible.has(tower.id)) continue;
+    elements.towers.append(svgElement("rect", {
+      x: tower.x - 6,
+      y: tower.y - 6,
+      width: 12,
+      height: 12,
+      "data-tower-id": tower.id,
+      class: `map-tower map-tower-${tower.id.split("-")[0]}`,
+    }));
   }
 }
 
 function eventCaption(frame, slip) {
   if (!frame.events?.length) {
     const lead = leadAtFrame(frame, slip);
-    return `${formatTime(frame.t)} · ${lead === null ? "Match replay" : `${number(lead, 0)} gold lead`}`;
+    const leadText = lead === null ? "Match replay" : lead < 0
+      ? `${number(Math.abs(lead), 0)} gold behind`
+      : lead > 0 ? `${number(lead, 0)} gold ahead` : "Even gold";
+    return `${formatTime(frame.t)} · ${leadText}`;
   }
   const context = gameContext(slip);
   return replayCaption(frame.events, frame.t, context.players || {}, context.teams || {});
@@ -600,8 +638,9 @@ function renderGoldLine(slip, frames) {
     elements.leadDot.setAttribute("cx", current.x);
     elements.leadDot.setAttribute("cy", current.y);
     elements.leadDot.setAttribute("visibility", "visible");
-    const sign = current.value > 0 ? "+" : current.value < 0 ? "−" : "";
-    elements.leadValue.textContent = `${sign}${number(Math.abs(current.value), 0)} gold`;
+    elements.leadValue.textContent = current.value === 0
+      ? "Even gold"
+      : `${number(Math.abs(current.value), 0)} gold ${current.value < 0 ? "behind" : "ahead"}`;
   } else {
     elements.leadDot.setAttribute("visibility", "hidden");
     elements.leadValue.textContent = "Not recorded";
@@ -614,6 +653,7 @@ function renderFrame() {
   if (!slip || !frames.length) return;
   state.frameIndex = Math.max(0, Math.min(state.frameIndex, frames.length - 1));
   const frame = frames[state.frameIndex];
+  renderTowers(frame, slip);
   renderPlayers(frame, slip);
   renderGoldLine(slip, frames);
   elements.slider.max = String(frames.length - 1);
@@ -636,7 +676,8 @@ function renderReplay() {
     elements.caption.textContent = "Choose another team or check the filters.";
     return;
   }
-  elements.replayContext.textContent = `${slip.date || "Date not recorded"} · Game ${slip.game ?? "?"}`;
+  const gameNumber = slip.game === null || slip.game === undefined ? "?" : number(slip.game, 0);
+  elements.replayContext.textContent = `${slip.date || "Date not recorded"} · Game ${gameNumber}`;
   if (!frames.length) {
     elements.map.hidden = true;
     elements.chartWrap.hidden = true;
@@ -696,8 +737,14 @@ function installControls() {
   document.querySelectorAll("[data-speed]").forEach((button) => {
     button.addEventListener("click", () => setSpeed(Number(button.dataset.speed)));
   });
-  elements.kindFilter.addEventListener("change", () => renderSlipList());
-  elements.lostFilter.addEventListener("change", () => renderSlipList());
+  elements.kindFilter.addEventListener("change", () => {
+    state.listLimit = 10;
+    renderSlipList();
+  });
+  elements.lostFilter.addEventListener("change", () => {
+    state.listLimit = 10;
+    renderSlipList();
+  });
   document.addEventListener("keydown", (event) => {
     if (!isReplayShortcutTarget(event.target)) return;
     const frames = frameList();

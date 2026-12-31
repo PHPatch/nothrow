@@ -40,25 +40,41 @@ def _sample_games(directory):
 def _slip_text(slip):
     deaths = len(slip.get("deaths", []))
     taken = []
+    tower_count = 0
     for event in slip.get("taken", []):
+        event_kind = event.get("kind")
+        if event_kind == "tower":
+            tower_count += 1
+            continue
         kind = {
             "baron": "Baron",
             "dragon": "Dragon",
             "elder": "Elder dragon",
             "atakhan": "Atakhan",
             "herald": "Rift Herald",
-            "tower": "tower",
-        }.get(event.get("kind"), event.get("kind", "objective"))
+        }.get(event_kind, event_kind or "objective")
         if kind not in taken:
             taken.append(kind)
     reasons = []
     if deaths:
-        reasons.append(f"{deaths} {'death' if deaths == 1 else 'deaths'}")
-    if taken:
-        reasons.append(", ".join(taken))
+        count = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}.get(deaths, f"{deaths:,}")
+        reasons.append(f"{count} {'player' if deaths == 1 else 'players'}")
+    reasons.extend(taken)
+    if tower_count:
+        reasons.append("a tower" if tower_count == 1 else f"{tower_count} towers")
     if not reasons:
-        reasons.append("no deaths or objectives taken")
-    return f"Lost {slip['lost']:,} gold in 90 seconds after {' and '.join(reasons)}."
+        loss = "Lost no players or objectives."
+    else:
+        loss = f"Lost {', '.join(reasons[:-1])} and {reasons[-1]}." if len(reasons) > 1 else f"Lost {reasons[0]}."
+    lead = ""
+    if slip.get("lead_before") is not None and slip.get("lead_after") is not None:
+        def describe(value):
+            if value == 0:
+                return "even"
+            return f"{abs(value):,} {'ahead' if value > 0 else 'behind'}"
+
+        lead = f"From {describe(slip['lead_before'])} to {describe(slip['lead_after'])}. "
+    return f"{lead}{loss} {slip['lost']:,} gold in 90 seconds."
 
 
 def _team_file_name(team_id):
@@ -127,12 +143,21 @@ def _slips_for_team(games, team_id):
             for other_id, other in teams.items()
         }
         game_key = str(game.get("game_id"))
-        matches[game_key] = {"teams": team_names, "players": metadata}
+        matches[game_key] = {
+            "teams": team_names,
+            "players": metadata,
+            "towers": [
+                {"t": event.get("t"), "tower": event.get("tower")}
+                for event in game.get("events", [])
+                if event.get("kind") == "tower" and event.get("tower")
+            ],
+        }
         for found in found_slips:
             slip = {
                 "opponent": opponent.get("name") or (opponent_id or "Unknown opponent"),
                 "date": game.get("date"),
-                "event": game.get("series_id"),
+                "event": game.get("event") or game.get("series_id"),
+                "stage": game.get("stage"),
                 "game": game.get("number"),
                 "game_id": game.get("game_id"),
                 "side": info.get("side"),

@@ -1,3 +1,4 @@
+import csv
 import json
 import random
 from datetime import datetime, timedelta, timezone
@@ -232,12 +233,27 @@ def write_sample(folder):
     destination.mkdir(parents=True, exist_ok=True)
     randomizer = random.Random(SEED)
     pairs = list(combinations(TEAMS, 2))
+    series_rows = []
 
     for series_number in range(1, 25):
         team_a, team_b = pairs[(series_number - 1) % len(pairs)]
         duration = randomizer.randint(25, 38)
         envelopes = _game_events(series_number, team_a, team_b, duration, pause=series_number == 6)
-        path = destination / f"events_sample-{series_number:02d}_grid.jsonl"
+        filename = f"events_sample-{series_number:02d}_grid.jsonl"
+        path = destination / filename
         with path.open("w", encoding="utf-8", newline="\n") as output:
             for envelope in envelopes:
                 output.write(json.dumps(envelope, sort_keys=True, separators=(",", ":")) + "\n")
+        series_rows.append({
+            "series_id": f"sample-series-{series_number:02d}",
+            "event": "LCS",
+            "stage": "Playoffs",
+            "scheduled_start": envelopes[0]["occurredAt"],
+            "teams": f"{TEAMS[team_a][0]} vs {TEAMS[team_b][0]}",
+            "file": filename,
+        })
+
+    with (destination / "series.csv").open("w", encoding="utf-8", newline="") as output:
+        writer = csv.DictWriter(output, fieldnames=("series_id", "event", "stage", "scheduled_start", "teams", "file"))
+        writer.writeheader()
+        writer.writerows(series_rows)

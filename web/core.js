@@ -7,6 +7,86 @@ export function formatTime(seconds) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
+export function formatNumber(value) {
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Number(value) || 0);
+}
+
+export function formatRate(value) {
+  const rate = Number(value) || 0;
+  return new Intl.NumberFormat(undefined, {
+    minimumFractionDigits: rate < 10 ? 2 : 1,
+    maximumFractionDigits: rate < 10 ? 2 : 1,
+  }).format(rate);
+}
+
+export function mapPoint(x, y) {
+  return {
+    x: 28 + (Number(x) - 300) / (16000 - 300) * 584,
+    y: 612 - (Number(y) - 200) / (16000 - 200) * 584,
+  };
+}
+
+export function towerPositions() {
+  const sides = {
+    blue: {
+      top: [[10, 104], [15, 67], [12, 43]],
+      mid: [[58, 64], [50, 48], [37, 37]],
+      bot: [[105, 10], [69, 15], [43, 13]],
+      base: [[17, 23], [22, 18]],
+    },
+    red: {
+      top: [[43, 139], [79, 134], [105, 136]],
+      mid: [[90, 85], [98, 101], [111, 112]],
+      bot: [[139, 45], [133, 82], [136, 106]],
+      base: [[126, 131], [131, 126]],
+    },
+  };
+  return Object.entries(sides).flatMap(([side, lanes]) => Object.entries(lanes).flatMap(([lane, positions]) =>
+    positions.map(([x, y], index) => {
+      const feed = { x: x * 100, y: y * 100 };
+      return {
+        id: `${side}-turret-${lane}-${index + 1}`,
+        feed,
+        ...mapPoint(feed.x, feed.y),
+      };
+    }),
+  ));
+}
+
+export function visibleTowerIds(towers, events, second) {
+  const fallen = new Set((events || [])
+    .filter((event) => event.kind === "tower" && Number(event.t) <= second)
+    .map((event) => event.tower));
+  return (towers || []).map((tower) => typeof tower === "string" ? tower : tower.id).filter((id) => !fallen.has(id));
+}
+
+export function separatePoints(points, minimumDistance = 48) {
+  const locations = points || [];
+  const offsets = [[0, 0]];
+  for (let ring = 1; ring <= locations.length + 1; ring += 1) {
+    offsets.push([ring * minimumDistance, 0], [0, ring * minimumDistance], [-ring * minimumDistance, 0], [0, -ring * minimumDistance]);
+    for (let x = -ring; x <= ring; x += 1) {
+      for (let y = -ring; y <= ring; y += 1) {
+        if (Math.max(Math.abs(x), Math.abs(y)) === ring) offsets.push([x * minimumDistance, y * minimumDistance]);
+      }
+    }
+  }
+  const placed = [];
+  return locations.map((point) => {
+    if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return { ...point };
+    let result = { ...point };
+    for (const [offsetX, offsetY] of offsets) {
+      const candidate = { ...point, x: point.x + offsetX, y: point.y + offsetY };
+      if (placed.every((other) => Math.hypot(candidate.x - other.x, candidate.y - other.y) >= minimumDistance)) {
+        result = candidate;
+        break;
+      }
+    }
+    placed.push(result);
+    return result;
+  });
+}
+
 export function practiceRecommendation(slips) {
   const allSlips = slips || [];
   const totals = new Map();
@@ -63,7 +143,7 @@ export function opponentSentence(opponent, league) {
   const opponentLed = Number(opponent?.games_led) || 0;
   const leagueLost = Number(league?.led_lost) || 0;
   const leagueLed = Number(league?.games_led) || 0;
-  const sentence = `If you fall behind ${name}, keep playing: it lost ${opponentLost} of ${opponentLed} games it led. League: ${leagueLost} of ${leagueLed}.`;
+  const sentence = `If you fall behind ${name}, keep playing: it lost ${formatNumber(opponentLost)} of ${formatNumber(opponentLed)} games it led. League: ${formatNumber(leagueLost)} of ${formatNumber(leagueLed)}.`;
   const opponentRate = Number(opponent?.rate) || 0;
   const leagueRate = Number(league?.rate) || 0;
   return opponentRate < leagueRate
@@ -195,14 +275,14 @@ export function summarySentence(team) {
   const minutes = Number(team?.lead_minutes) || 0;
 
   if (led === 0 && slips === 0) return `${name} did not lead any games. No leads slipped.`;
-  const games = `${led} ${led === 1 ? "game" : "games"}`;
-  const outcome = `${name} led ${games} and lost ${lost} of them.`;
+  const games = `${formatNumber(led)} ${led === 1 ? "game" : "games"}`;
+  const outcome = `${name} led ${games} and lost ${formatNumber(lost)} of them.`;
   if (slips === 0) return `${outcome} No leads slipped.`;
   if (minutes > 0) {
     const interval = Math.max(1, Math.round(minutes / slips));
-    return `${outcome} A lead slipped once every ${interval} ${interval === 1 ? "minute" : "minutes"}.`;
+    return `${outcome} A lead slipped once every ${formatNumber(interval)} ${interval === 1 ? "minute" : "minutes"}.`;
   }
-  return `${outcome} ${slips} ${slips === 1 ? "slip" : "slips"} recorded.`;
+  return `${outcome} ${formatNumber(slips)} ${slips === 1 ? "slip" : "slips"} recorded.`;
 }
 
 export function filterSlips(slips, kind = "all", lostGamesOnly = false) {

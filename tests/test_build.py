@@ -112,11 +112,61 @@ def test_build_period_slip_counts_put_exactly_twenty_minutes_in_next_period(tmp_
 
 def test_slip_text_uses_singular_and_plural():
     assert _slip_text({"lost": 1500, "deaths": [{"name": "A"}], "taken": []}) == (
-        "Lost 1,500 gold in 90 seconds after 1 death."
+        "Lost one player. 1,500 gold in 90 seconds."
     )
     assert _slip_text({"lost": 2500, "deaths": [{}, {}], "taken": [{"kind": "baron"}]}) == (
-        "Lost 2,500 gold in 90 seconds after 2 deaths and Baron."
+        "Lost two players and Baron. 2,500 gold in 90 seconds."
     )
+    assert _slip_text({"lost": 2000, "deaths": [{}, {}], "taken": [{"kind": "tower"}]}) == (
+        "Lost two players and a tower. 2,000 gold in 90 seconds."
+    )
+
+
+def test_slip_text_describes_negative_lead_without_a_negative_number():
+    assert _slip_text({
+        "lead_before": 2332,
+        "lead_after": -837,
+        "lost": 3169,
+        "deaths": [{}, {}, {}, {}],
+        "taken": [{"kind": "elder"}, {"kind": "baron"}],
+    }) == "From 2,332 ahead to 837 behind. Lost four players, Elder dragon and Baron. 3,169 gold in 90 seconds."
+
+
+def test_slip_text_describes_a_single_tower_loss_naturally():
+    assert _slip_text({
+        "lead_before": 2332,
+        "lead_after": 837,
+        "lost": 1495,
+        "deaths": [],
+        "taken": [{"kind": "tower"}],
+    }) == "From 2,332 ahead to 837 ahead. Lost a tower. 1,495 gold in 90 seconds."
+
+
+def test_team_slip_data_preserves_series_event_and_stage(tmp_path):
+    games = _sample_games(tmp_path)
+    output = tmp_path / "data"
+    index = build_data(games, output, minimum_games_led=0, replays=0, invented=True)
+    slips = [
+        slip
+        for team in index["teams"]
+        for slip in json.loads((output / team["file"]).read_text(encoding="utf-8"))["slips"]
+    ]
+
+    assert any(slip["event"] == "LCS" and slip["stage"] == "Playoffs" for slip in slips)
+
+
+def test_wide_replay_stays_sticky_and_slip_list_is_bounded_and_mobile_safe():
+    css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    assert "listLimit: 10" in app
+    assert '"Show more"' in app
+    assert "position: sticky" in css
+    assert "overflow-x: clip" in css
+    assert "Hold the Lead</p>" not in html
+    assert "Watch the moment" not in html
+    assert "Lead-loss moments" not in html
 
 
 def test_core_javascript_node_tests():

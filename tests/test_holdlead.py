@@ -1,9 +1,10 @@
 import json
+import time
 from pathlib import Path
 
 import zstandard
 
-from holdlead.feed import read_series
+from holdlead.feed import _merge_partial, read_series
 from holdlead.ingest import main
 from holdlead.sample import write_sample
 
@@ -95,6 +96,59 @@ def test_read_series_merges_partial_states_and_keeps_games_separate(tmp_path):
     ]
     assert games[1]["winner"] == "red-id"
     assert games[1]["length"] == 1000
+
+
+def test_merge_partial_large_game_is_in_place_and_finishes_quickly():
+    state = {
+        "structures": [{"id": f"structure-{index}", **{f"field-{field}": "x" * 120 for field in range(20)}} for index in range(30)],
+        "neutralCamps": [{"id": f"camp-{index}", **{f"field-{field}": "x" * 120 for field in range(20)}} for index in range(18)],
+        "players": [
+            {"id": f"player-{index}", **{f"field-{field}": "x" * 250 for field in range(40)}}
+            for index in range(10)
+        ],
+    }
+    structures = state["structures"]
+    players = state["players"]
+    player = players[0]
+
+    started = time.perf_counter()
+    for event_number in range(1000):
+        _merge_partial(state, {"players": [{"id": "player-0", "lastEvent": event_number}]})
+    elapsed = time.perf_counter() - started
+
+    assert state["structures"] is structures
+    assert state["players"] is players
+    assert state["players"][0] is player
+    assert player["lastEvent"] == 999
+    assert len(state["neutralCamps"]) == 18
+    assert elapsed < 3
+
+
+def test_sample_series_csv_is_read_during_ingest(tmp_path):
+    write_sample(tmp_path)
+
+    assert (tmp_path / "series.csv").is_file()
+    game = read_series(tmp_path / "events_sample-01_grid.jsonl")[0]
+
+    assert game["event"] == "LCS"
+    assert game["stage"] == "Playoffs"
+
+
+def test_elder_and_normal_dragon_at_same_second_are_one_elder_event(tmp_path):
+    path = tmp_path / "elder.jsonl"
+    first = state("game-1", 1200, two_teams())
+    elder = {"type": "player-completed-slayElderDragon", "actor": {"id": "b1", "state": {"teamId": "blue-id"}}}
+    dragon = {"type": "player-completed-slayDragon", "actor": {"id": "b1", "state": {"teamId": "blue-id"}}}
+    winner = {"type": "team-won-game", "actor": {"id": "blue-id"}, "target": {"id": "game-1"}}
+    write_feed(path, [
+        {"occurredAt": "2025-04-03T12:00:00Z", "seriesId": "series-1", "events": [{"type": "series-started-game", "seriesState": first}]},
+        {"occurredAt": "2025-04-03T12:20:00Z", "seriesId": "series-1", "events": [elder, dragon]},
+        {"occurredAt": "2025-04-03T12:20:01Z", "seriesId": "series-1", "events": [winner]},
+    ])
+
+    game = read_series(path)[0]
+
+    assert [event["kind"] for event in game["events"]] == ["elder"]
 
 
 def test_read_series_records_each_players_first_known_position(tmp_path):

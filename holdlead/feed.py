@@ -1,4 +1,4 @@
-import copy
+import csv
 import io
 import json
 from datetime import datetime
@@ -23,28 +23,46 @@ def _id(value):
 
 def _merge_partial(previous, incoming, full=False):
     if full or not isinstance(previous, dict) or not isinstance(incoming, dict):
-        return copy.deepcopy(incoming)
+        return incoming
 
-    merged = copy.deepcopy(previous)
+    merged = previous
     for key, value in incoming.items():
         old_value = merged.get(key)
         if isinstance(value, dict):
-            merged[key] = _merge_partial(old_value, value)
+            if isinstance(old_value, dict):
+                _merge_partial(old_value, value)
+            else:
+                merged[key] = value
         elif isinstance(value, list) and value and all(isinstance(item, dict) and "id" in item for item in value):
             old_items = old_value if isinstance(old_value, list) else []
-            items = {str(item.get("id")): copy.deepcopy(item) for item in old_items if isinstance(item, dict) and "id" in item}
-            order = [str(item.get("id")) for item in old_items if isinstance(item, dict) and "id" in item]
+            items = {str(item["id"]): item for item in old_items if isinstance(item, dict) and "id" in item}
             for item in value:
                 item_id = str(item["id"])
                 if item_id not in items:
-                    order.append(item_id)
-                    items[item_id] = copy.deepcopy(item)
+                    items[item_id] = item
+                    old_items.append(item)
                 else:
-                    items[item_id] = _merge_partial(items[item_id], item)
-            merged[key] = [items[item_id] for item_id in order]
+                    _merge_partial(items[item_id], item)
+            if not isinstance(old_value, list):
+                merged[key] = old_items
         else:
-            merged[key] = copy.deepcopy(value)
+            merged[key] = value
     return merged
+
+
+def _series_metadata(path):
+    path = Path(path)
+    for parent in path.parents:
+        csv_path = parent / "series.csv"
+        if not csv_path.is_file():
+            continue
+        with csv_path.open("r", encoding="utf-8", newline="") as source:
+            return {
+                _id(row.get("series_id")): row
+                for row in csv.DictReader(source)
+                if row.get("series_id") is not None
+            }
+    return {}
 
 
 def _number(value):
@@ -217,7 +235,20 @@ def _event_record(event, second, game):
     return None
 
 
+def _dedupe_dragon_events(events):
+    elder_events = {
+        (event.get("t"), str(event.get("team")))
+        for event in events
+        if event.get("kind") == "elder"
+    }
+    return [
+        event for event in events
+        if event.get("kind") != "dragon" or (event.get("t"), str(event.get("team"))) not in elder_events
+    ]
+
+
 def _read_series_details(path):
+    series_metadata = _series_metadata(path)
     game_states = {}
     game_order = []
     clocks = {}
@@ -359,6 +390,8 @@ def _read_series_details(path):
         records.append(
             {
                 "series_id": series_id,
+                "event": series_metadata.get(series_id, {}).get("event"),
+                "stage": series_metadata.get(series_id, {}).get("stage"),
                 "game_id": game_id,
                 "number": _number(game.get("sequenceNumber")) or game_numbers[key],
                 "date": dates.get(key),
@@ -367,7 +400,7 @@ def _read_series_details(path):
                 "winner": winner,
                 "length": length,
                 "gold": [gold_rows.get(key, {})[second] for second in sorted(gold_rows.get(key, {}))],
-                "events": game_events.get(key, []),
+                "events": _dedupe_dragon_events(game_events.get(key, [])),
                 "pos": position_rows.get(key, []),
             }
         )

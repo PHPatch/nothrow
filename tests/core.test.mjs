@@ -5,11 +5,14 @@ import {
   defaultTeam,
   describeMapPlayers,
   filterSlips,
+  formatNumber,
+  formatRate,
   formatTime,
   isLatestRequest,
   isReplayShortcutTarget,
   ledGameBuckets,
   linePath,
+  mapPoint,
   opponentSentence,
   parseAddress,
   periodRate,
@@ -19,6 +22,9 @@ import {
   slipKindLabel,
   slipPeriodIndex,
   summarySentence,
+  separatePoints,
+  towerPositions,
+  visibleTowerIds,
 } from "../web/core.js";
 
 test("formats replay time as minutes and zero-padded seconds", () => {
@@ -26,6 +32,34 @@ test("formats replay time as minutes and zero-padded seconds", () => {
   assert.equal(formatTime(545), "9:05");
   assert.equal(formatTime(1574), "26:14");
   assert.equal(formatTime(-1), "0:00");
+});
+
+test("formats counts with grouping and low rates with two decimal places", () => {
+  assert.equal(formatNumber(3000378), "3,000,378");
+  assert.equal(formatRate(0.5), "0.50");
+  assert.equal(formatRate(0.62), "0.62");
+});
+
+test("projects feed coordinates with y up and maps tower positions", () => {
+  const baron = mapPoint(4936, 10388);
+  const dragon = mapPoint(9866, 4414);
+  assert.ok(Math.abs(baron.x - 200) < 1);
+  assert.ok(Math.abs(baron.y - 236) < 1);
+  assert.ok(Math.abs(dragon.x - 384) < 1);
+  assert.ok(Math.abs(dragon.y - 456) < 1);
+  const towers = towerPositions();
+  assert.equal(towers.length, 22);
+  assert.deepEqual(towers.find((tower) => tower.id === "blue-turret-top-1").feed, { x: 1000, y: 10400 });
+  assert.deepEqual(towers.find((tower) => tower.id === "red-turret-base-2").feed, { x: 13100, y: 12600 });
+  assert.equal(visibleTowerIds(towers, [{ t: 10, kind: "tower", tower: "blue-turret-top-1" }], 9).length, 22);
+  assert.equal(visibleTowerIds(towers, [{ t: 10, kind: "tower", tower: "blue-turret-top-1" }], 10).includes("blue-turret-top-1"), false);
+});
+
+test("nudges overlapping map players apart by a small deterministic distance", () => {
+  const [first, second] = separatePoints([{ x: 100, y: 100 }, { x: 100, y: 100 }]);
+  const distance = Math.hypot(first.x - second.x, first.y - second.y);
+  assert.ok(distance >= 48);
+  assert.ok(distance <= 50);
 });
 
 test("summary uses singular game and minute wording", () => {

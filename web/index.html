@@ -26,7 +26,6 @@
 
       <div class="page-heading">
         <div>
-          <p class="eyebrow">Hold the Lead</p>
           <h1 id="page-title">Slips</h1>
         </div>
         <label class="team-picker" for="team-picker">
@@ -57,7 +56,6 @@
         <section class="replay-section" aria-labelledby="replay-title">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">Watch the moment</p>
               <h2 id="replay-title">Replay</h2>
             </div>
             <p id="replay-context" class="replay-context"></p>
@@ -67,24 +65,19 @@
               <title id="map-title">Original match map drawing</title>
               <desc id="map-description">A square map with two bases, three lanes, a central river, Baron and dragon pits, towers, and moving players.</desc>
               <rect class="map-ground" x="8" y="8" width="624" height="624" rx="8"></rect>
-              <path class="map-lane" d="M 76 564 C 190 420 385 206 564 76"></path>
-              <path class="map-lane" d="M 76 76 C 210 210 430 430 564 564"></path>
-              <path class="map-lane" d="M 76 564 C 240 530 412 520 564 564"></path>
-              <path class="map-river" d="M 70 385 C 160 325 205 354 280 300 S 405 260 460 210 S 535 185 578 150"></path>
+              <path class="map-lane" d="M 54 574 L 28 574 L 28 28 L 586 28"></path>
+              <path class="map-lane" d="M 54 574 L 586 54"></path>
+              <path class="map-lane" d="M 54 574 L 28 612 L 612 612 L 612 54"></path>
+              <path class="map-river" d="M 28 28 L 200 236 L 384 456 L 612 612"></path>
               <rect class="map-base map-base-blue" x="34" y="548" width="42" height="42" rx="5"></rect>
-              <text class="map-label" x="30" y="610">Blue base</text>
+              <text class="map-label" x="36" y="614">Blue base</text>
               <rect class="map-base map-base-red" x="564" y="38" width="42" height="42" rx="5"></rect>
-              <text class="map-label" x="548" y="28">Red base</text>
-              <circle class="map-pit" cx="191" cy="230" r="24"></circle>
-              <text class="map-label" x="170" y="235">Baron</text>
-              <circle class="map-pit" cx="379" cy="454" r="24"></circle>
-              <text class="map-label" x="360" y="459">Dragon</text>
-              <g class="map-towers" aria-hidden="true">
-                <rect x="110" y="480" width="12" height="12"></rect><rect x="163" y="420" width="12" height="12"></rect>
-                <rect x="224" y="358" width="12" height="12"></rect><rect x="480" y="133" width="12" height="12"></rect>
-                <rect x="425" y="190" width="12" height="12"></rect><rect x="366" y="250" width="12" height="12"></rect>
-                <rect x="476" y="494" width="12" height="12"></rect><rect x="414" y="500" width="12" height="12"></rect>
-              </g>
+              <text class="map-label" x="616" y="98" text-anchor="end">Red base</text>
+              <circle class="map-pit" cx="200" cy="236" r="24"></circle>
+              <text class="map-label" x="200" y="240" text-anchor="middle">Baron</text>
+              <circle class="map-pit" cx="384" cy="456" r="24"></circle>
+              <text class="map-label" x="384" y="460" text-anchor="middle">Dragon</text>
+              <g id="map-towers" class="map-towers" aria-hidden="true"></g>
               <g id="map-players"></g>
             </svg>
             <p id="map-player-summary" class="visually-hidden"></p>
@@ -126,7 +119,6 @@
         <section class="slips-section" aria-labelledby="slips-title">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">Lead-loss moments</p>
               <h2 id="slips-title">Slip list</h2>
             </div>
             <span id="slip-count" class="slip-count"></span>

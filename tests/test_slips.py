@@ -100,6 +100,18 @@ def test_slip_deaths_objectives_and_kind_order():
     assert find_slips(record, BLUE)[0]["kind"] == "map"
 
 
+def test_elder_and_normal_dragon_at_same_second_are_counted_once_as_elder():
+    record = game(
+        [gold_at(720, 3500), gold_at(810, 1000)],
+        events=[
+            {"t": 770, "kind": "dragon", "team": RED},
+            {"t": 770, "kind": "elder", "team": RED},
+        ],
+    )
+
+    assert find_slips(record, BLUE)[0]["taken"] == [{"t": 770, "kind": "elder"}]
+
+
 def test_lead_minutes_counts_threshold_time_and_never_leading_team_has_zero():
     record = game([gold_at(720, 2000), gold_at(780, 1500)], length=900)
 
@@ -146,7 +158,7 @@ def test_team_table_buckets_led_games_by_slips_and_outcome():
 def test_replay_interpolates_positions_and_includes_events():
     record = game(
         [gold_at(700, 2400), gold_at(720, 2100)],
-        length=900,
+        length=810,
         events=[{"t": 720, "kind": "baron", "team": RED}],
         positions=[[700, "b1", 100, 100, True], [718, "b1", 1900, 2100, False]],
     )
@@ -155,7 +167,8 @@ def test_replay_interpolates_positions_and_includes_events():
     frames = replay(record, slip)
 
     assert frames[0]["t"] == 705
-    assert frames[-1]["t"] == 729
+    assert frames[-1]["t"] == 820
+    assert len(frames) == 40
     frame = next(frame for frame in frames if frame["t"] == 714)
     assert frame["players"]["b1"] == {"x": 1500, "y": 1650, "alive": True}
     event_frame = next(frame for frame in frames if frame["t"] == 720)

@@ -62,6 +62,11 @@ def _team_deaths(game, team, start, end):
 
 def _taken_events(game, team, start, end):
     taken = []
+    elder_events = {
+        (event.get("t"), str(event.get("team")))
+        for event in game.get("events", [])
+        if event.get("kind") == "elder" and start <= event.get("t", -1) <= end
+    }
     for event in game.get("events", []):
         event_team = event.get("team")
         if (
@@ -72,6 +77,8 @@ def _taken_events(game, team, start, end):
         ):
             continue
         if event.get("kind") not in OBJECTIVE_KINDS | {"herald", "tower"}:
+            continue
+        if event.get("kind") == "dragon" and (event.get("t"), str(event_team)) in elder_events:
             continue
         item = {"t": event["t"], "kind": event["kind"]}
         for key in ("by", "tower"):
@@ -276,10 +283,12 @@ def _player_position(points, second):
 
 
 def replay(game, slip):
-    """Return 3-second frames around a slip with gold, positions, and events."""
+    """Return 3-second frames from 15 seconds before through 10 seconds after a slip."""
     start = slip["start"]
-    end = min(start + 10, game.get("length", start + 10))
-    frame_times = range(max(0, start - 15), end + 1, 3)
+    end = start + SLIP_WINDOW + 10
+    frame_times = list(range(max(0, start - 15), end + 1, 3))
+    if frame_times and frame_times[-1] != end:
+        frame_times.append(end)
     positions = {player: [] for player in game.get("players", {})}
     for row in game.get("pos", []):
         if row[1] in positions:
@@ -287,7 +296,6 @@ def replay(game, slip):
     for points in positions.values():
         points.sort(key=lambda point: point[0])
 
-    frame_times = list(frame_times)
     frames = []
     events = sorted(
         (event for event in game.get("events", []) if start - 15 <= event.get("t", -1) <= end),
