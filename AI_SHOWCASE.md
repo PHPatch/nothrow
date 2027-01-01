@@ -1,6 +1,6 @@
 # How we built NoThrow with JetBrains Junie
 
-NoThrow is a film-review tool for League of Legends coaches. [Junie](https://www.jetbrains.com/junie/), JetBrains' coding agent, wrote its code in 29 steps on one day, December 31, 2026. We used Junie CLI 26.12.2 with the free Junie Lite model.
+NoThrow is a film-review tool for League of Legends coaches. [Junie](https://www.jetbrains.com/junie/), JetBrains' coding agent, wrote its code in 30 steps on one day, December 31, 2026. We used Junie CLI 26.12.2 with the free Junie Lite model.
 
 ## Who did what
 
@@ -10,7 +10,7 @@ NoThrow is a film-review tool for League of Legends coaches. [Junie](https://www
 
 ## The loop
 
-1. **Write one task.** It says what to build, what must stay true, and to start with tests. All 29 are in [docs/junie](docs/junie).
+1. **Write one task.** It says what to build, what must stay true, and to start with tests. All 30 are in [docs/junie](docs/junie).
 2. **Junie works.** It reads the code, writes the tests, makes the change and runs everything.
 3. **Check it outside Junie.** From step 7 on, we ran the result on the real match feeds and compared the counts with a separate script that shares no code with the app.
 4. **Send the faults back.** What we found became the next task.

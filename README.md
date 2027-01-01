@@ -27,7 +27,7 @@ We could not show that how often a team slips carries over to later matches. Los
 
 JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 onward, the work was checked outside Junie on real matches, and the faults went back as the next task.
 
-See [How it was built](web/index.html#built) for the stages and the number of written steps and test cases counted from the repository at build time. The repository has 29 written steps and 150 automated test cases. The prompts and review notes are in [the Junie project history](docs/junie/README.md).
+See [How it was built](web/index.html#built) for the stages and the number of written steps and test cases counted from the repository at build time. The repository has 30 written steps and 152 automated test cases. The prompts and review notes are in [the Junie project history](docs/junie/README.md).
 
 ## Run the invented sample
 
