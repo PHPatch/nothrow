@@ -99,9 +99,46 @@ test("episode outcome lines put team counts first and league counts underneath",
   ]);
 });
 
-test("Proof starts with the three checked, plain-language findings", () => {
-  assert.deepEqual(proofHeadlineLines(), [
-    "Held up: after a second death they took Baron in 82 of 212 cases, against 33 of 323 without one. At the same time and lead that is 3.3 times as often, and it held in both seasons.",
+const proofIndex = ({
+  second = { opponent_takes: 12, episodes: 40 },
+  alone = { opponent_takes: 3, episodes: 30 },
+  traded = { opponent_takes: 2, episodes: 20 },
+  ratio = 2.7,
+  seasons = { "2024": { adjusted: { lower: 1.2 } }, "2025": { adjusted: { lower: 1.1 } } },
+} = {}) => ({
+  lessons: {
+    episodes: {
+      by_group: { second, alone, traded },
+      adjusted: { ratio },
+      by_season: seasons,
+    },
+  },
+});
+
+test("Proof starts with the three plain-language findings and data-backed counts", () => {
+  assert.deepEqual(proofHeadlineLines(proofIndex()), [
+    "Held up: after a second death they took Baron in 12 of 40 cases, against 5 of 50 without one. At the same time and lead that is 2.7 times as often, and it held in both seasons.",
+    "Held up in part: lost leads carried over between halves, but most of that link is team strength.",
+    "Not shown: how often teams let leads slip, and the kinds of slip.",
+  ]);
+});
+
+test("Proof headline changes when the episode counts and adjusted ratio change", () => {
+  assert.deepEqual(proofHeadlineLines(proofIndex({
+    second: { opponent_takes: 19, episodes: 42 },
+    alone: { opponent_takes: 4, episodes: 31 },
+    traded: { opponent_takes: 5, episodes: 49 },
+    ratio: 2.4,
+    seasons: { "2024": { adjusted: { lower: 1.2 } }, "2025": { adjusted: { lower: 0.9 } } },
+  })), [
+    "Held up: after a second death they took Baron in 19 of 42 cases, against 9 of 80 without one. At the same time and lead that is 2.4 times as often.",
+    "Held up in part: lost leads carried over between halves, but most of that link is team strength.",
+    "Not shown: how often teams let leads slip, and the kinds of slip.",
+  ]);
+});
+
+test("Proof omits the first line when a required number is missing", () => {
+  assert.deepEqual(proofHeadlineLines(proofIndex({ ratio: null })), [
     "Held up in part: lost leads carried over between halves, but most of that link is team strength.",
     "Not shown: how often teams let leads slip, and the kinds of slip.",
   ]);
@@ -155,6 +192,7 @@ test("built history reports the outside Proof finding and readable phone stages"
   assert.ok(readme.includes("We looked at 535 cases in 441 professional matches (GRID data, 2025 and 2026) where a leading team lost its first player while Baron was up. When a second player died within 20 seconds, the opponent went on to take Baron in 82 of 212 cases (39%); when nobody else died, 30 of 210 (14%); after a trade, 3 of 113 (3%)."));
   assert.match(app, /practice-episode-counts \$\{tone\}/);
   assert.match(history, /\| 27 \| \[p27\]/);
+  assert.match(history, /\| 30 \| Make the Proof headline data-driven/);
 });
 
 test("one-down replay marker builder handles all three episode groups", () => {

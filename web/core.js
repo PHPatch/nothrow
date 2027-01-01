@@ -49,9 +49,32 @@ export function episodeOutcomeLines(own, all) {
   ];
 }
 
-export function proofHeadlineLines() {
+export function proofHeadlineLines(index = {}) {
+  const episodes = index.lessons?.episodes || {};
+  const groups = episodes.by_group || {};
+  const second = groups.second || {};
+  const noSecondGroups = [groups.alone || {}, groups.traded || {}];
+  const requiredNumbers = [
+    second.opponent_takes,
+    second.episodes,
+    ...noSecondGroups.flatMap((group) => [group.opponent_takes, group.episodes]),
+    episodes.adjusted?.ratio,
+  ];
+  const hasRequiredNumbers = requiredNumbers.every((value) => value !== null && value !== undefined
+    && value !== "" && Number.isFinite(Number(value)));
+  let firstLine = null;
+  if (hasRequiredNumbers) {
+    const noSecondTakes = noSecondGroups.reduce((total, group) => total + Number(group.opponent_takes), 0);
+    const noSecondEpisodes = noSecondGroups.reduce((total, group) => total + Number(group.episodes), 0);
+    const seasons = Object.values(episodes.by_season || {});
+    const heldInBothSeasons = seasons.length > 0 && seasons.every((season) => {
+      const lower = season?.adjusted?.lower;
+      return lower !== null && lower !== undefined && Number.isFinite(Number(lower)) && Number(lower) > 1;
+    });
+    firstLine = `Held up: after a second death they took Baron in ${formatNumber(second.opponent_takes)} of ${formatNumber(second.episodes)} cases, against ${formatNumber(noSecondTakes)} of ${formatNumber(noSecondEpisodes)} without one. At the same time and lead that is ${Number(episodes.adjusted.ratio).toFixed(1)} times as often${heldInBothSeasons ? ", and it held in both seasons" : ""}.`;
+  }
   return [
-    "Held up: after a second death they took Baron in 82 of 212 cases, against 33 of 323 without one. At the same time and lead that is 3.3 times as often, and it held in both seasons.",
+    ...(firstLine ? [firstLine] : []),
     "Held up in part: lost leads carried over between halves, but most of that link is team strength.",
     "Not shown: how often teams let leads slip, and the kinds of slip.",
   ];

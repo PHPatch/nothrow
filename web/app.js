@@ -712,7 +712,7 @@ function renderProof() {
     const ratio = adjusted.ratio === null || adjusted.ratio === undefined ? "adjusted ratio not estimated" : `${Number(adjusted.ratio).toFixed(1)} times as often`;
     return `${season}: second death ${number(seasonSecond.opponent_takes, 0)} of ${number(seasonSecond.episodes, 0)}; no second death ${number(noSecondTakesForSeason, 0)} of ${number(noSecondCasesForSeason, 0)}; ${ratio} (${range})`;
   });
-  elements.proofAnswer.textContent = proofHeadlineLines().join("\n");
+  elements.proofAnswer.textContent = proofHeadlineLines(state.index).join("\n");
   elements.proofSampleNote.textContent = teamCount
     ? `${proofCaseCoverage(state.index)} ${number(teamCount, 0)} teams qualify in the date split. ${teamRule} The dots show the date split; the histograms show random splits.`
     : `${proofCaseCoverage(state.index)} There are not enough teams with led games in both halves. ${teamRule}`;
@@ -731,9 +731,7 @@ function renderProof() {
     );
     elements.proofStrata.append(row);
   }
-  elements.proofAdjustmentTitle.textContent = adjustedEpisode.ratio === null || adjustedEpisode.ratio === undefined
-    ? "How the adjusted comparison is worked out"
-    : `How the ${Number(adjustedEpisode.ratio).toFixed(1)} is worked out`;
+  elements.proofAdjustmentTitle.textContent = "How the adjusted comparison is worked out";
   elements.proofStrataNote.textContent = "A Mantel–Haenszel ratio compares second-death and no-second-death cases within each time-and-lead group, then combines those group comparisons.";
   elements.proofRateAnswer.textContent = proofCorrelationAnswer(sensitivity.rate, splitCount, "slip rates");
   elements.proofRateStats.textContent = proofSplitRange(sensitivity.rate);

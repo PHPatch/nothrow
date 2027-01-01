@@ -1,0 +1,10 @@
+One small fix, tests first.
+
+The first line on the Proof page has its numbers typed in by hand, in proofHeadlineLines() in web/core.js. When we corrected a count, that line had to be changed by hand too, and a heading in web/index.html still says "How the 3.5 is worked out".
+
+1. Make proofHeadlineLines(index) compute the first line from the data: opponent takes and cases after a second death (lessons.episodes.by_group.second), the same for the other two groups together (alone + traded), and the ratio to one decimal (lessons.episodes.adjusted.ratio). Say "and it held in both seasons" only if every season in lessons.episodes.by_season has an adjusted.lower above 1. If a number is missing, leave the line out. Keep the wording of the three lines as it is.
+2. Pass the loaded index to it in web/app.js.
+3. In web/index.html, change that heading to "How the adjusted comparison is worked out".
+4. Update the tests, and add one that gives different numbers and expects a different line.
+
+Add step 30 to docs/junie/README.md. Run all tests and eslint, rebuild the sample, don't commit.

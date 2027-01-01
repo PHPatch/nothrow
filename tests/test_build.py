@@ -416,8 +416,9 @@ def test_slips_page_and_proof_copy_keep_scope_and_counts_clear():
     assert 'context: "These cases are counted separately from the slips."' in app
     assert "In all leagues, teams lost" in app
     assert '`${teamName}: they took Baron after ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths. Watch`' in core
-    assert "proofHeadlineLines().join(\"\\n\")" in app
-    assert "Held up: after a second death they took Baron in 82 of 212 cases" in core
+    assert 'proofHeadlineLines(state.index).join("\\n")' in app
+    assert 'elements.proofAdjustmentTitle.textContent = "How the adjusted comparison is worked out"' in app
+    assert '<h3 id="proof-adjustment-title">How the adjusted comparison is worked out</h3>' in html
     assert 'decision === "Yes" ? "Held up" : decision === "Not shown" ? "Not shown" : decision' in app
     assert "Not shown: how often teams let leads slip" in core
     assert "We could not show that how often a team slips carries over to later matches." in core
