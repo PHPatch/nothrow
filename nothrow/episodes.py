@@ -94,7 +94,7 @@ def _episode(game, game_index, second, leader, opponent, lead, first_kill, baron
     opponent_kills = []
     for event in _kill_events(game):
         event_second = event.get("t", -1)
-        if not second < event_second <= second + EPISODE_WINDOW:
+        if not second <= event_second <= second + EPISODE_WINDOW:
             continue
         victim_team = _team_for_player(game, event.get("victim"))
         if victim_team == leader and str(event.get("victim")) != str(first_kill.get("victim")):
@@ -108,7 +108,7 @@ def _episode(game, game_index, second, leader, opponent, lead, first_kill, baron
     end_of_first_20 = second + EPISODE_WINDOW
     death_events = [first_kill] + [
         event for event in _kill_events(game)
-        if second < event.get("t", -1) <= end_of_first_20
+        if second <= event.get("t", -1) <= end_of_first_20
     ]
     respawns = []
     seen_players = set()

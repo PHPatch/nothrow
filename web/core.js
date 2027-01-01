@@ -51,7 +51,7 @@ export function episodeOutcomeLines(own, all) {
 
 export function proofHeadlineLines() {
   return [
-    "Held up: after a second death they took Baron in 82 of 209 cases, against 33 of 326 without one. At the same time and lead that is 3.5 times as often, and it held in both seasons.",
+    "Held up: after a second death they took Baron in 82 of 212 cases, against 33 of 323 without one. At the same time and lead that is 3.3 times as often, and it held in both seasons.",
     "Held up in part: lost leads carried over between halves, but most of that link is team strength.",
     "Not shown: how often teams let leads slip, and the kinds of slip.",
   ];
@@ -647,7 +647,7 @@ export function slipKindLabel(kind) {
     fight: "Lost a fight",
     "caught-objective": "Caught, then lost an objective",
     objective: "Gave up an objective",
-    caught: "Caught, nothing else lost",
+    caught: "Other catches",
     map: "Lost map ground",
     "baron-down": "Baron, a player down",
   };

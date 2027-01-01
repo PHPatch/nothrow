@@ -287,7 +287,7 @@
         <p class="built-intro">JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 on, the result was checked outside Junie on the real matches, and the faults went back as the next task.</p>
         <section aria-labelledby="built-never-saw-title">
           <h2 id="built-never-saw-title">What Junie never saw</h2>
-          <p>Junie never saw the real matches. It worked with invented matches it made itself. Real match data was used only outside Junie, under the data license.</p>
+          <p>Junie never saw the real match feeds. It worked with invented matches it made itself. Some tasks quoted results from the real matches, such as totals or a clip to fix. The feeds were used only outside Junie, under the data license.</p>
         </section>
         <section aria-labelledby="built-steps-title">
           <h2 id="built-steps-title">Six stages, with checks and changes</h2>
@@ -331,7 +331,7 @@
                   <th scope="row">Steps 22–29<br>Corrections</th>
                   <td data-label="What was asked">Rename the app, repair the reported pages, add guards, and document the build.</td>
                   <td data-label="What the check found">Step 23 caught the missing Watch helper with eslint and a replay test. Our own reviewers found the Proof page empty, and clips that didn’t show the mistake they were listed under. Filming the demo showed the map key with the two team names swapped.</td>
-                  <td data-label="What changed">Step 25 brought the Proof data back and added a page check that would have caught it. Steps 28 and 29 fixed the clips and the names. Step 29 also stopped every replay, which we caught before release and fixed by hand, with a new check for that kind of mistake.</td>
+                  <td data-label="What changed">Step 25 brought the Proof data back and added a page check that would have caught it. Steps 28 and 29 fixed the clips and the names. Step 29 also stopped every replay, which we caught before release and fixed by hand, with a new check for that kind of mistake. Last, we found that deaths in the same second as the first were missed: 9 of 535 cases changed group, and the adjusted ratio went from 3.5 to 3.3.</td>
                 </tr>
               </tbody>
             </table>

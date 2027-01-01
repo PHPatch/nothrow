@@ -9,7 +9,7 @@ Made by PHPatch for the Cloud9 x JetBrains "Sky's the Limit" hackathon.
 
 ## Finding
 
-We looked at 535 cases in 441 professional matches (GRID data, 2025 and 2026) where a leading team lost its first player while Baron was up. When a second player died within 20 seconds, the opponent went on to take Baron in 82 of 209 cases (39%); when nobody else died, 30 of 217 (14%); after a trade, 3 of 109 (3%). You took it in 15 of 209 (7%), 17 of 217 (8%), and 41 of 109 (38%), respectively. Without a second death (the last two cards together) they took it in 33 of 326 cases, 10%. At the same time and lead, a second death goes with losing Baron 3.5 times as often (likely range 2.5 to 5.2). These are links in film, not proof of cause. Groups are fixed 20 seconds after the first death; Barons are counted in the following 60 seconds.
+We looked at 535 cases in 441 professional matches (GRID data, 2025 and 2026) where a leading team lost its first player while Baron was up. When a second player died within 20 seconds, the opponent went on to take Baron in 82 of 212 cases (39%); when nobody else died, 30 of 210 (14%); after a trade, 3 of 113 (3%). You took it in 16 of 212 (8%), 17 of 210 (8%), and 40 of 113 (35%), respectively. Without a second death (the last two cards together) they took it in 33 of 323 cases, 10%. At the same time and lead, a second death goes with losing Baron 3.3 times as often (likely range 2.4 to 5.1). These are links in film, not proof of cause. Groups are fixed 20 seconds after the first death; Barons are counted in the following 60 seconds.
 
 The earlier head-count check found opponent Baron takes in 333 of 6,036 all-alive moments (5.5%) and 65 of 407 moments with one of your players dead (16.0%); leaders took Baron in 501 of 1,023 moments with one opponent dead (49.0%).
 
@@ -27,7 +27,7 @@ We could not show that how often a team slips carries over to later matches. Los
 
 JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 onward, the work was checked outside Junie on real matches, and the faults went back as the next task.
 
-See [How it was built](web/index.html#built) for the stages and the number of written steps and test cases counted from the repository at build time. The repository has 29 written steps and 149 automated test cases. The prompts and review notes are in [the Junie project history](docs/junie/README.md).
+See [How it was built](web/index.html#built) for the stages and the number of written steps and test cases counted from the repository at build time. The repository has 29 written steps and 150 automated test cases. The prompts and review notes are in [the Junie project history](docs/junie/README.md).
 
 ## Run the invented sample
 

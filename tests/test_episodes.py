@@ -44,6 +44,23 @@ def test_second_group_includes_19_and_20_seconds_but_not_21():
         assert episodes[0]["group"] == expected
 
 
+def test_deaths_in_the_same_second_as_the_first_count_in_the_group():
+    traded = game([kill(1500, "red-0"), kill(1500, "blue-0")], game_id="traded")
+    listed_after = game([kill(1500, "blue-0"), kill(1500, "red-0")], game_id="listed-after")
+    both = game([kill(1500, "blue-0"), kill(1500, "blue-1")], game_id="both")
+    mixed = game([kill(1500, "red-0"), kill(1500, "blue-0"), kill(1504, "blue-1")], game_id="mixed")
+
+    episodes = {episode["game_id"]: episode for episode in find_episodes([traded, listed_after, both, mixed])}
+
+    assert {key: value["group"] for key, value in episodes.items()} == {
+        "traded": "traded", "listed-after": "traded", "both": "second", "mixed": "second",
+    }
+    assert episodes["traded"]["trade_at"] == 1500
+    assert episodes["both"]["second_death_at"] == 1500
+    assert episodes["mixed"]["opponent_lost_too"] is True
+    assert episodes["both"]["opponent_lost_too"] is False
+
+
 def test_baron_taken_at_20_seconds_excludes_episode_but_21_seconds_counts_result():
     at_twenty = game([kill(1500, "blue-0"), baron(1520, RED)])
     at_twenty_one = game([kill(1500, "blue-0"), baron(1521, RED)], game_id="match-2")

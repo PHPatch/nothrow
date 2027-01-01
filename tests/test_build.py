@@ -417,7 +417,7 @@ def test_slips_page_and_proof_copy_keep_scope_and_counts_clear():
     assert "In all leagues, teams lost" in app
     assert '`${teamName}: they took Baron after ${formatNumber(takes)} of ${formatNumber(episodes)} second deaths. Watch`' in core
     assert "proofHeadlineLines().join(\"\\n\")" in app
-    assert "Held up: after a second death they took Baron in 82 of 209 cases" in core
+    assert "Held up: after a second death they took Baron in 82 of 212 cases" in core
     assert 'decision === "Yes" ? "Held up" : decision === "Not shown" ? "Not shown" : decision' in app
     assert "Not shown: how often teams let leads slip" in core
     assert "We could not show that how often a team slips carries over to later matches." in core
@@ -840,7 +840,7 @@ def test_build_history_page_has_repo_counts_scrollable_navigation_and_film_only_
     assert html.count('id="lessons-nav"') + html.count('id="slips-nav"') + html.count('id="practice-nav"') + html.count('id="opponent-nav"') + html.count('id="proof-nav"') + html.count('id="built-nav"') == 6
     assert "JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 on, the result was checked outside Junie on the real matches, and the faults went back as the next task." in html
     assert "Step 25 brought the Proof data back and added a page check that would have caught it." in html
-    assert "What Junie never saw" in html and "Junie never saw the real matches." in html
+    assert "What Junie never saw" in html and "Junie never saw the real match feeds." in html
     assert "23 of 57 takes" in html and "first 20 seconds, before Baron outcomes" in html
     assert all(f'data-label="{label}"' in html for label in ("What was asked", "What the check found", "What changed"))
     assert "@media (max-width: 700px)" in css and ".built-history-wrap { overflow-x: visible; }" in css

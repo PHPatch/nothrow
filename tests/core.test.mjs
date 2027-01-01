@@ -101,7 +101,7 @@ test("episode outcome lines put team counts first and league counts underneath",
 
 test("Proof starts with the three checked, plain-language findings", () => {
   assert.deepEqual(proofHeadlineLines(), [
-    "Held up: after a second death they took Baron in 82 of 209 cases, against 33 of 326 without one. At the same time and lead that is 3.5 times as often, and it held in both seasons.",
+    "Held up: after a second death they took Baron in 82 of 212 cases, against 33 of 323 without one. At the same time and lead that is 3.3 times as often, and it held in both seasons.",
     "Held up in part: lost leads carried over between halves, but most of that link is team strength.",
     "Not shown: how often teams let leads slip, and the kinds of slip.",
   ]);
@@ -152,9 +152,9 @@ test("built history reports the outside Proof finding and readable phone stages"
   assert.match(styles, /\.practice-example-link \{[^}]*text-decoration: none/);
   assert.match(styles, /\.practice-example-link strong \{[^}]*text-decoration: underline/);
   assert.match(styles, /\.practice-watch-button \{[^}]*border: 1px solid/);
-  assert.ok(readme.includes("We looked at 535 cases in 441 professional matches (GRID data, 2025 and 2026) where a leading team lost its first player while Baron was up. When a second player died within 20 seconds, the opponent went on to take Baron in 82 of 209 cases (39%); when nobody else died, 30 of 217 (14%); after a trade, 3 of 109 (3%)."));
+  assert.ok(readme.includes("We looked at 535 cases in 441 professional matches (GRID data, 2025 and 2026) where a leading team lost its first player while Baron was up. When a second player died within 20 seconds, the opponent went on to take Baron in 82 of 212 cases (39%); when nobody else died, 30 of 210 (14%); after a trade, 3 of 113 (3%)."));
   assert.match(app, /practice-episode-counts \$\{tone\}/);
-  assert.match(history, /\| 27 \| Current review request/);
+  assert.match(history, /\| 27 \| \[p27\]/);
 });
 
 test("one-down replay marker builder handles all three episode groups", () => {
@@ -686,7 +686,7 @@ test("slip kinds use coach-facing labels instead of internal category names", ()
   assert.equal(slipKindLabel("fight"), "Lost a fight");
   assert.equal(slipKindLabel("caught-objective"), "Caught, then lost an objective");
   assert.equal(slipKindLabel("objective"), "Gave up an objective");
-  assert.equal(slipKindLabel("caught"), "Caught, nothing else lost");
+  assert.equal(slipKindLabel("caught"), "Other catches");
   assert.equal(slipKindLabel("map"), "Lost map ground");
   assert.equal(slipKindLabel("baron-down"), "Baron, a player down");
 });
