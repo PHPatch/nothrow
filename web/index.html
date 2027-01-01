@@ -127,9 +127,9 @@
             </div>
             <p id="replay-empty" class="replay-empty" hidden></p>
             <div id="lead-chart-wrap" class="lead-chart-wrap">
-              <svg id="lead-chart" viewBox="0 0 640 70" role="img" aria-label="Gold lead across the replay">
-                <text id="lead-start-value" class="chart-end-value" x="30" y="12" text-anchor="start"></text>
-                <text id="lead-end-value" class="chart-end-value" x="620" y="12" text-anchor="end"></text>
+              <svg id="lead-chart" viewBox="0 -14 640 84" role="img" aria-label="Gold lead across the replay">
+                <text id="lead-start-value" class="chart-end-value" x="20" y="-2" text-anchor="start"></text>
+                <text id="lead-end-value" class="chart-end-value" x="620" y="-2" text-anchor="end"></text>
                 <line class="chart-zero" x1="20" y1="38" x2="620" y2="38"></line>
                 <path id="lead-line" d=""></path>
                 <g id="lead-markers"></g>
@@ -287,7 +287,7 @@
         <p class="built-intro">JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 on, the result was checked outside Junie on the real matches, and the faults went back as the next task.</p>
         <section aria-labelledby="built-never-saw-title">
           <h2 id="built-never-saw-title">What Junie never saw</h2>
-          <p>Junie never saw the real matches. It worked with invented matches it made itself. Real match data was used only outside Junie, under the data licence.</p>
+          <p>Junie never saw the real matches. It worked with invented matches it made itself. Real match data was used only outside Junie, under the data license.</p>
         </section>
         <section aria-labelledby="built-steps-title">
           <h2 id="built-steps-title">Six stages, with checks and changes</h2>
@@ -328,10 +328,10 @@
                   <td data-label="What changed">Fixed the episode groups before counting outcomes. The button and Proof faults were recorded for the next checks.</td>
                 </tr>
                 <tr>
-                  <th scope="row">Steps 22–26<br>Corrections</th>
+                  <th scope="row">Steps 22–29<br>Corrections</th>
                   <td data-label="What was asked">Rename the app, repair the reported pages, add guards, and document the build.</td>
-                  <td data-label="What the check found">Step 23 caught the missing Watch helper with eslint and a replay test. Outside judges found Proof empty.</td>
-                  <td data-label="What changed">Outside judges found that Proof was empty; step 25 brought the data back and added a page check that would have caught it. This page makes the written-task history readable.</td>
+                  <td data-label="What the check found">Step 23 caught the missing Watch helper with eslint and a replay test. Our own reviewers found the Proof page empty, and clips that didn’t show the mistake they were listed under. Filming the demo showed the map key with the two team names swapped.</td>
+                  <td data-label="What changed">Step 25 brought the Proof data back and added a page check that would have caught it. Steps 28 and 29 fixed the clips and the names. Step 29 also stopped every replay, which we caught before release and fixed by hand, with a new check for that kind of mistake.</td>
                 </tr>
               </tbody>
             </table>

@@ -143,7 +143,7 @@ test("built history reports the outside Proof finding and readable phone stages"
   const history = readFileSync(`${root}/docs/junie/README.md`, "utf8");
 
   assert.ok(page.includes("JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 on, the result was checked outside Junie on the real matches, and the faults went back as the next task."));
-  assert.ok(page.includes("Outside judges found that Proof was empty; step 25 brought the data back and added a page check that would have caught it."));
+  assert.ok(page.includes("Step 25 brought the Proof data back and added a page check that would have caught it."));
   for (const label of ["What was asked", "What the check found", "What changed"]) {
     assert.ok(page.includes(`data-label="${label}"`));
   }

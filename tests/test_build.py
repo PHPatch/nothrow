@@ -743,7 +743,7 @@ def test_replay_controls_support_smooth_speeds_and_single_native_space_toggle():
     assert "interpolateReplayFrame(frames, state.currentTime)" in app
     assert "No replay for this one in the demo. What happened:" in app
     assert 'node("span", "replay-badge", "Has replay")' in app
-    assert 'height: 70px;' in css
+    assert 'height: 84px;' in css
 
 
 def test_slips_filter_and_responsive_layout_match_the_compact_replay_design():
@@ -755,7 +755,7 @@ def test_slips_filter_and_responsive_layout_match_the_compact_replay_design():
     assert 'id="has-replay-filter"' in html and 'id="lost-filter"' in html
     assert "height: min(440px, calc(100vh - 460px))" in css
     assert "white-space: nowrap" in css
-    assert "#lead-start-value" in css or 'x="30" y="12"' in html
+    assert 'viewBox="0 -14 640 84"' in html and 'x="20" y="-2"' in html
     assert "state.team.episode_summary?.by_group" in app
     assert 'id="slip-kind-context"' in html and "In all leagues, teams lost" in app
     assert ".lead-slip-cell small" in css and "font-size: 13px;" in css
@@ -839,7 +839,7 @@ def test_build_history_page_has_repo_counts_scrollable_navigation_and_film_only_
     assert '<a id="built-nav" href="#built">How it was built</a>' in html
     assert html.count('id="lessons-nav"') + html.count('id="slips-nav"') + html.count('id="practice-nav"') + html.count('id="opponent-nav"') + html.count('id="proof-nav"') + html.count('id="built-nav"') == 6
     assert "JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 on, the result was checked outside Junie on the real matches, and the faults went back as the next task." in html
-    assert "Outside judges found that Proof was empty; step 25 brought the data back and added a page check that would have caught it." in html
+    assert "Step 25 brought the Proof data back and added a page check that would have caught it." in html
     assert "What Junie never saw" in html and "Junie never saw the real matches." in html
     assert "23 of 57 takes" in html and "first 20 seconds, before Baron outcomes" in html
     assert all(f'data-label="{label}"' in html for label in ("What was asked", "What the check found", "What changed"))

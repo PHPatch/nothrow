@@ -256,7 +256,7 @@ select { min-height: 46px; padding: 8px 36px 8px 12px; color: var(--ink); border
 .player-dead.player-studied { stroke: #286c57; stroke-width: 7; }
 .player-dead.player-opponent { stroke: #a04937; }
 .lead-chart-wrap { max-width: 460px; margin: 4px auto 0; }
-#lead-chart { display: block; width: 100%; height: 70px; }
+#lead-chart { display: block; width: 100%; height: 84px; }
 .chart-zero { stroke: #8c978f; stroke-width: 1; stroke-dasharray: 6 6; }
 #lead-line { fill: none; stroke: var(--gold); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
 #lead-dot { fill: #ffffff; stroke: var(--gold); stroke-width: 4; }
@@ -288,6 +288,7 @@ button:hover { border-color: var(--accent); }
 .replay-slider-marker::after { position: absolute; top: 100%; left: 50%; width: 2px; height: var(--marker-line-height, 12px); background: #a04937; content: ""; }
 .keyboard-help, .data-note { margin: 2px 0 0; color: var(--muted); font-size: 12px; line-height: 1.25; }
 .keyboard-help { max-width: 460px; margin: 4px auto 0; }
+.keyboard-help + .data-note { max-width: 460px; margin: 4px auto 0; }
 .map-player-list { display: grid; max-width: 460px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 10px; margin: 10px auto 0; padding: 0; list-style: none; }
 .player-list-entry { display: grid; min-width: 0; grid-template-columns: 22px minmax(0, 1fr) 12px; gap: 5px; align-items: start; }
 .player-list-initials { font-size: 12px; font-weight: 750; }

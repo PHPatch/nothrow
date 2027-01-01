@@ -1191,7 +1191,7 @@ function renderReplayMarkers(slip, frames) {
   const trackWidth = elements.slider.getBoundingClientRect().width || 440;
   const markerLayout = replayMarkerLayout(visibleMarkers, first, last, trackWidth);
   const chartHeight = Math.max(70, 67 + (Math.max(0, ...markerLayout.map((marker) => marker.row)) + 1) * 13);
-  elements.leadMarkers.parentElement.setAttribute("viewBox", `0 0 640 ${chartHeight}`);
+  elements.leadMarkers.parentElement.setAttribute("viewBox", `0 -14 640 ${chartHeight + 14}`);
   const markerSpace = (Math.max(0, ...markerLayout.map((marker) => marker.row)) + 1) * 11 + 4;
   elements.slider.parentElement.style.setProperty("--marker-space", `${markerSpace}px`);
   for (const marker of markerLayout) {
