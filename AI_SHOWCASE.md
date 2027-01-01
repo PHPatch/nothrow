@@ -41,6 +41,24 @@ Junie 26.12.2
 
 The change is commit [`1fd471d`](https://github.com/PHPatch/nothrow/commit/1fd471d).
 
+## Junie's real screen
+
+These are from [step 30](docs/junie/p30.txt), filmed while Junie worked. The task: read the Proof page's numbers from the data instead of typing them in by hand. It took about three minutes.
+
+1. It wrote the test first, and the test failed.
+
+   ![Junie edits the test file, runs it, and the run is marked red](docs/junie/step-30-1-test-fails.png)
+
+2. It changed the code.
+
+   ![Junie updates core.js, app.js, index.html and a Python test](docs/junie/step-30-2-code-changed.png)
+
+3. It ran everything until it passed.
+
+   ![Junie's log: 98 Python tests passed](docs/junie/step-30-3-all-tests-pass.png)
+
+The change is commit [`3c1af28`](https://github.com/PHPatch/nothrow/commit/3c1af28).
+
 ## What went wrong, and what we changed
 
 - **Our first lesson used hindsight.** A catch only counted if the opponent later took an objective, which a coach can't know at the time. We threw the lesson out and built a new one whose groups are fixed before any Baron is counted.
