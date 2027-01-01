@@ -2,6 +2,11 @@
 
 NoThrow is a browser film-review tool that helps League of Legends coaches inspect Baron takes and sharp drops in gold leads.
 
+- App: <https://nothrow.amplify.app>
+- Demo video (under 2 minutes): <https://youtu.be/nUlpPIlaWKM>
+
+Made by PHPatch for the Cloud9 x JetBrains "Sky's the Limit" hackathon.
+
 ## Finding
 
 We looked at 535 cases in 441 professional matches (GRID data, 2025 and 2026) where a leading team lost its first player while Baron was up. When a second player died within 20 seconds, the opponent went on to take Baron in 82 of 209 cases (39%); when nobody else died, 30 of 217 (14%); after a trade, 3 of 109 (3%). You took it in 15 of 209 (7%), 17 of 217 (8%), and 41 of 109 (38%), respectively. Without a second death (the last two cards together) they took it in 33 of 326 cases, 10%. At the same time and lead, a second death goes with losing Baron 3.5 times as often (likely range 2.5 to 5.2). These are links in film, not proof of cause. Groups are fixed 20 seconds after the first death; Barons are counted in the following 60 seconds.
@@ -20,9 +25,9 @@ We could not show that how often a team slips carries over to later matches. Los
 
 ## How JetBrains Junie built it
 
-JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 onward, outside reviewers checked the work against real matches, and the faults went back as the next task.
+JetBrains Junie wrote the code of NoThrow, step by step, from written tasks. From step 7 onward, the work was checked outside Junie on real matches, and the faults went back as the next task.
 
-See [How it was built](web/index.html#built) for the stages and the number of written steps and test cases counted from the repository at build time. This sample build lists 27 written steps and 145 automated test cases. The prompts and review notes are in [the Junie project history](docs/junie/README.md).
+See [How it was built](web/index.html#built) for the stages and the number of written steps and test cases counted from the repository at build time. The repository has 29 written steps and 149 automated test cases. The prompts and review notes are in [the Junie project history](docs/junie/README.md).
 
 ## Run the invented sample
 
@@ -38,6 +43,18 @@ python -m http.server 8000 --directory web
 
 Open <http://localhost:8000>; the app labels this data as invented.
 
-## Match-data licence
+## License
 
-The repository contains invented sample matches, not licensed GRID match feeds or real match-level output. You need your own GRID access and must follow its data licence; software code is under the MIT licence in [LICENSE](LICENSE).
+Copyright (C) 2026 PHPatch
+
+NoThrow is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, version 3. It comes without any warranty. See [LICENSE](LICENSE). If you run a changed version as a website, you must offer its users your source code under the same license.
+
+This license covers every version in this repository's history. Early commits carried an MIT license file, but none of them was published under it.
+
+The name NoThrow and the PHPatch name are not part of the license.
+
+## Match data
+
+The repository contains invented sample matches, not licensed GRID match feeds or real match-level output. You need your own GRID access and must follow its data license.
+
+NoThrow isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Match data provided by GRID. Not affiliated with Cloud9, JetBrains or GRID.
