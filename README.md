@@ -3,7 +3,7 @@
 NoThrow is a browser film-review tool that helps League of Legends coaches inspect Baron takes and sharp drops in gold leads.
 
 - App: <https://nothrow.amplify.app>
-- Demo video (under 2 minutes): <https://youtu.be/TVPMszCzE38>
+- Demo video (2 minutes): <https://youtu.be/TVPMszCzE38>
 
 Made by PHPatch for the Cloud9 x JetBrains "Sky's the Limit" hackathon.
 
@@ -55,6 +55,6 @@ The name NoThrow and the PHPatch name are not part of the license.
 
 ## Match data
 
-The repository contains invented sample matches, not licensed GRID match feeds or real match-level output. You need your own GRID access and must follow its data license.
+The repository contains invented sample matches, not GRID match feeds. A few of the Junie task files in `docs/junie` mention the result of a single real game. You need your own GRID access and must follow its data license.
 
 NoThrow isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc. Match data provided by GRID. Not affiliated with Cloud9, JetBrains or GRID.
