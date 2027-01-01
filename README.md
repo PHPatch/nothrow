@@ -3,7 +3,7 @@
 NoThrow is a browser film-review tool that helps League of Legends coaches inspect Baron takes and sharp drops in gold leads.
 
 - App: <https://nothrow.amplify.app>
-- Demo video (under 2 minutes): <https://youtu.be/khLVW2wteWE>
+- Demo video (under 2 minutes): <https://youtu.be/TVPMszCzE38>
 
 Made by PHPatch for the Cloud9 x JetBrains "Sky's the Limit" hackathon.
 
